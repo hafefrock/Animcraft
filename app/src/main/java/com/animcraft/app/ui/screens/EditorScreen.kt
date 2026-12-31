@@ -1,7 +1,10 @@
 package com.animcraft.app.ui.screens
 
+import android.graphics.PixelFormat
+import android.view.SurfaceView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,25 +20,42 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Brush
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PanTool
+import androidx.compose.material.icons.filled.Redo
 import androidx.compose.material.icons.filled.SelectAll
-import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.filled.Undo
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.animcraft.app.NativeBridge
+import com.animcraft.app.render.AndroidGlesSurfaceHost
 
 private enum class EditorTool(val label: String) {
     BRUSH("Kuas"), ERASER("Penghapus"), SELECT("Seleksi"), HAND("Geser")
@@ -43,44 +63,124 @@ private enum class EditorTool(val label: String) {
 
 @Composable
 fun EditorScreen(onBack: () -> Unit) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val bridge = remember { NativeBridge() }
+    val host = remember { AndroidGlesSurfaceHost(bridge) }
+    val rendererStatus by host.status.collectAsStateWithLifecycle()
+    var surfaceViewRef by remember { mutableStateOf<SurfaceView?>(null) }
+    var documentHandle by remember { mutableStateOf(0L) }
+    var activeLayerId by remember { mutableStateOf(0L) }
+    var layerCount by remember { mutableStateOf(0) }
     var selectedTool by remember { mutableStateOf(EditorTool.BRUSH) }
+    var message by remember { mutableStateOf("Menyiapkan kanvas…") }
+    val latestDocumentHandle by rememberUpdatedState(documentHandle)
+
+    DisposableEffect(lifecycleOwner, host) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> host.onPause()
+                Lifecycle.Event.ON_RESUME -> host.onResume()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            surfaceViewRef?.holder?.removeCallback(host.surfaceCallback)
+            surfaceViewRef = null
+            host.release()
+            if (latestDocumentHandle > 0L) {
+                runCatching { bridge.nativeDestroyRasterDocument(latestDocumentHandle) }
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val load = bridge.ensureLibraryLoaded()
+        if (!load.isLoaded) {
+            message = load.diagnosticMessage ?: "Library renderer tidak tersedia"
+            return@LaunchedEffect
+        }
+        val handle = runCatching { bridge.nativeCreateRasterDocument(512, 512, 96) }
+            .getOrDefault(0L)
+        if (handle <= 0L) {
+            message = "Dokumen kanvas gagal dibuat"
+            return@LaunchedEffect
+        }
+        val layer = runCatching { bridge.nativeRasterAddLayer(handle, "Layer 1") }
+            .getOrDefault(0L)
+        if (layer <= 0L) {
+            bridge.nativeDestroyRasterDocument(handle)
+            message = "Layer awal gagal dibuat"
+            return@LaunchedEffect
+        }
+        documentHandle = handle
+        activeLayerId = layer
+        layerCount = 1
+        host.requestRasterRender(handle)
+        message = "Kanvas 512 × 512 siap digambar"
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             IconButton(onClick = onBack) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = "Kembali")
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text("Animcraft", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("Workspace editor", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Proyek tanpa judul", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text("UI awal", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            IconButton(
+                onClick = {
+                    if (documentHandle > 0L && bridge.nativeRasterUndo(documentHandle)) {
+                        host.requestRasterRender(documentHandle)
+                        message = "Undo"
+                    } else message = "Tidak ada langkah untuk Undo"
+                },
+                enabled = documentHandle > 0L,
+                modifier = Modifier.testTag("editor_undo")
+            ) { Icon(Icons.Filled.Undo, contentDescription = "Undo") }
+            IconButton(
+                onClick = {
+                    if (documentHandle > 0L && bridge.nativeRasterRedo(documentHandle)) {
+                        host.requestRasterRender(documentHandle)
+                        message = "Redo"
+                    } else message = "Tidak ada langkah untuk Redo"
+                },
+                enabled = documentHandle > 0L,
+                modifier = Modifier.testTag("editor_redo")
+            ) { Icon(Icons.Filled.Redo, contentDescription = "Redo") }
         }
+
         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
         Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
             Column(
-                modifier = Modifier.padding(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(start = 6.dp, top = 8.dp, end = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 EditorTool.values().forEach { tool ->
                     val icon = when (tool) {
-                        EditorTool.BRUSH, EditorTool.ERASER -> Icons.Filled.Brush
+                        EditorTool.BRUSH -> Icons.Filled.Brush
+                        EditorTool.ERASER -> Icons.Filled.Delete
                         EditorTool.SELECT -> Icons.Filled.SelectAll
                         EditorTool.HAND -> Icons.Filled.PanTool
                     }
                     Surface(
                         onClick = { selectedTool = tool },
                         shape = RoundedCornerShape(12.dp),
-                        color = if (selectedTool == tool) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer
+                        color = if (selectedTool == tool) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier.testTag("editor_tool_${tool.name.lowercase()}")
                     ) {
                         Column(
-                            modifier = Modifier.size(width = 64.dp, height = 58.dp).padding(5.dp),
+                            modifier = Modifier.size(width = 62.dp, height = 56.dp).padding(4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
@@ -90,49 +190,105 @@ fun EditorScreen(onBack: () -> Unit) {
                     }
                 }
             }
+
             Column(modifier = Modifier.weight(1f).fillMaxSize().padding(end = 8.dp, top = 8.dp, bottom = 8.dp)) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    shape = RoundedCornerShape(16.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                Box(
+                    modifier = Modifier.fillMaxWidth().weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Box(
-                            modifier = Modifier.size(width = 220.dp, height = 280.dp)
-                                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(3.dp))
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(3.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(Icons.Filled.Brush, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(28.dp))
-                                Text("Area Kanvas", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("Input gambar menyusul", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                    AndroidView(
+                        factory = { context ->
+                            SurfaceView(context).apply {
+                                holder.setFormat(PixelFormat.RGBA_8888)
+                                holder.addCallback(host.surfaceCallback)
+                                surfaceViewRef = this
                             }
-                        }
+                        },
+                        onRelease = { view ->
+                            view.holder.removeCallback(host.surfaceCallback)
+                            if (surfaceViewRef === view) surfaceViewRef = null
+                        },
+                        modifier = Modifier.fillMaxSize().testTag("editor_gles_surface")
+                    )
+                    if (documentHandle > 0L && (selectedTool == EditorTool.BRUSH || selectedTool == EditorTool.ERASER)) {
+                        Box(
+                            modifier = Modifier.fillMaxSize().pointerInput(documentHandle, activeLayerId, selectedTool) {
+                                var previousX = 0f
+                                var previousY = 0f
+                                var hasPrevious = false
+                                detectDragGestures(
+                                    onDragStart = { offset ->
+                                        previousX = offset.x
+                                        previousY = offset.y
+                                        hasPrevious = true
+                                        val x = (offset.x / size.width * 512f).coerceIn(0f, 511f)
+                                        val y = (offset.y / size.height * 512f).coerceIn(0f, 511f)
+                                        bridge.nativeRasterDrawStroke(documentHandle, activeLayerId, 8, 35, 105, 235, 255, x, y, x, y, selectedTool == EditorTool.ERASER)
+                                        host.requestRasterRender(documentHandle)
+                                    },
+                                    onDrag = { change, _ ->
+                                        val x = (change.position.x / size.width * 512f).coerceIn(0f, 511f)
+                                        val y = (change.position.y / size.height * 512f).coerceIn(0f, 511f)
+                                        val fromX = (previousX / size.width * 512f).coerceIn(0f, 511f)
+                                        val fromY = (previousY / size.height * 512f).coerceIn(0f, 511f)
+                                        if (hasPrevious) {
+                                            bridge.nativeRasterDrawStroke(documentHandle, activeLayerId, 8, 35, 105, 235, 255, fromX, fromY, x, y, selectedTool == EditorTool.ERASER)
+                                            host.requestRasterRender(documentHandle)
+                                        }
+                                        previousX = change.position.x
+                                        previousY = change.position.y
+                                        hasPrevious = true
+                                        change.consume()
+                                    },
+                                    onDragEnd = { hasPrevious = false },
+                                    onDragCancel = { hasPrevious = false }
+                                )
+                            }
+                        )
+                    }
+                    if (documentHandle <= 0L) {
+                        Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Alat: ${selectedTool.label}", style = MaterialTheme.typography.labelMedium)
-                    Text("·", color = MaterialTheme.colorScheme.outline)
-                    Text("Kanvas belum aktif", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = if (rendererStatus.isPresenterReady) "Renderer GLES2 aktif · ${message}" else message,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2
+                )
             }
         }
+
         Surface(color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 1.dp) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Layers, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(7.dp))
                     Text("Layer", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    Text("Panel disiapkan", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("$layerCount layer", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(
+                        onClick = {
+                            val newId = bridge.nativeRasterAddLayer(documentHandle, "Layer ${layerCount + 1}")
+                            if (newId > 0L) {
+                                activeLayerId = newId
+                                layerCount += 1
+                                host.requestRasterRender(documentHandle)
+                                message = "Layer baru ditambahkan"
+                            } else message = "Gagal menambah layer"
+                        },
+                        enabled = documentHandle > 0L,
+                        modifier = Modifier.testTag("editor_add_layer")
+                    ) { Text("+ Layer") }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Movie, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(7.dp))
                     Text("Timeline", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    Text("Tahap berikutnya", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Animasi · tahap berikutnya", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
