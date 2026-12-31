@@ -5,6 +5,7 @@
     <string name="studio_status_stage">Tahap 0 — Fondasi proyek</string>
     <string name="studio_banner_desc">Ilustrasi meja cahaya animasi 2D Animcraft dengan kisi registrasi dan keyframe</string>
 
+    <string name="nav_editor">Editor</string>
     <string name="nav_project">Proyek</string>
     <string name="nav_roadmap">Roadmap</string>
     <string name="nav_bridge">Bridge</string>
