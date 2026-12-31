@@ -29,13 +29,13 @@ Status: EGL/OpenGL ES 2.0, rectangle shader, indexed batch, upload tekstur RGBA8
 - Jalur GLES2 menyediakan JNI `nativeRenderBatch` untuk mengunggah vertex berwarna dan indeks lalu menggambar satu batch indexed triangles per frame menggunakan VBO/IBO. Format vertex JNI adalah enam `float` berurutan: `x, y, r, g, b, a`; posisi NDC dan warna 0–1. Indeks dikonversi ke 16-bit agar kompatibel dengan OpenGL ES 2.0 tanpa ekstensi indeks 32-bit.
 - Data JNI dikonversi menjadi `DrawFrame2D` lalu divalidasi dan dipaketkan melalui `DrawFrame2D::to_gles2_batch()` di crate `animcraft-renderer`.
 - Jalur rectangle tunggal dan batch 2D GLES2 sama-sama mengaktifkan blending source-over untuk warna non-premultiplied.
-- Upload tekstur RGBA8 melalui JNI `nativeUploadTextureRgba8` memvalidasi dimensi dan panjang byte, mengunggah ke objek `GL_TEXTURE_2D`, serta mengatur filter linear dan wrap clamp-to-edge.
+- Upload tekstur RGBA8 melalui JNI `nativeUploadTextureRgba8` memvalidasi dimensi dan panjang byte, memeriksa `GL_MAX_TEXTURE_SIZE`, mengunggah ke objek `GL_TEXTURE_2D`, memeriksa error OpenGL setelah operasi upload, serta mengatur filter linear dan wrap clamp-to-edge. Status tekstur hanya ditandai valid jika operasi upload tidak menghasilkan error GL.
 - Shader GLES2 dengan `sampler2D` dan koordinat UV telah ditambahkan. `nativeRenderTexture` menggambar tekstur terakhir yang diunggah pada bounds ternormalisasi dengan blending source-over.
 - Satu tekstur dimiliki tiap presenter dan dilepas saat presenter dihancurkan.
 
 ### Batasan yang masih ada
 - Upload dan sampling tekstur belum diverifikasi secara visual pada perangkat Android.
-- Pemeriksaan error GL setelah operasi upload dan pemeriksaan batas maksimum ukuran tekstur perangkat masih perlu diperkuat.
+- Pemeriksaan error GL dan batas maksimum ukuran tekstur pada jalur upload sudah diperkuat; validasi ini tetap perlu diuji pada perangkat nyata, termasuk setelah context recreation.
 - Layer compositing penuh dan adapter Vulkan belum tersedia.
 - Handle presenter harus dipakai secara serial pada thread render dan dihancurkan tepat satu kali.
 - JNI baru belum ditambahkan ke `NativeBridge.kt`; integrasi Kotlin untuk surface, batch, dan tekstur belum dilakukan.
