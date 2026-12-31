@@ -117,11 +117,17 @@ pub fn draw_stroke(
         return Err(BrushError::StrokeTooLong);
     }
 
-    let steps = distance.ceil().max(1.0) as u32;
+    let steps = distance.ceil() as u32;
+    let sample_end = steps.max(1);
     let mut original = BTreeMap::new();
 
-    for step in 0..=steps {
-        let t = step as f32 / steps as f32;
+    // A point stroke must be stamped once, not twice at identical coordinates.
+    for step in 0..=if steps == 0 { 0 } else { sample_end } {
+        let t = if steps == 0 {
+            0.0
+        } else {
+            step as f32 / steps as f32
+        };
         let x = from[0] + dx * t;
         let y = from[1] + dy * t;
         stamp(image, brush, x, y, &mut original)?;
