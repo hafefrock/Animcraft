@@ -50,11 +50,7 @@ pub struct RasterDocument {
 }
 
 impl RasterDocument {
-    pub fn new(
-        width: u32,
-        height: u32,
-        history_capacity: usize,
-    ) -> Result<Self, RasterImageError> {
+    pub fn new(width: u32, height: u32, history_capacity: usize) -> Result<Self, RasterImageError> {
         Ok(Self {
             layers: LayerStack::new(width, height)?,
             history: ProjectHistory::new(history_capacity),
@@ -203,7 +199,10 @@ mod tests {
             .expect("rename valid");
 
         assert!(document.undo().expect("undo rename"));
-        assert_eq!(document.layers().layer(layer).expect("layer ada").name(), "Ink");
+        assert_eq!(
+            document.layers().layer(layer).expect("layer ada").name(),
+            "Ink"
+        );
         assert!(document.undo().expect("undo stroke"));
         assert_eq!(
             document
