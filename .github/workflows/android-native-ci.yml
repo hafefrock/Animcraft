@@ -3,9 +3,14 @@ name: Android Native CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "app/src/main/jniLibs/**"
   pull_request:
     branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   android-native:
@@ -55,3 +60,48 @@ jobs:
           path: target/${{ matrix.target }}/release/libanimcraft_android.so
           if-no-files-found: error
           retention-days: 14
+
+  publish-native:
+    name: Publish native libraries into Android project
+    runs-on: ubuntu-latest
+    needs: android-native
+    if: github.event_name != 'pull_request'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Download ARM64 library
+        uses: actions/download-artifact@v4
+        with:
+          name: animcraft-native-aarch64-linux-android
+          path: artifacts/arm64
+
+      - name: Download ARM32 library
+        uses: actions/download-artifact@v4
+        with:
+          name: animcraft-native-armv7-linux-androideabi
+          path: artifacts/arm32
+
+      - name: Install libraries into Android jniLibs
+        shell: bash
+        run: |
+          install -D artifacts/arm64/libanimcraft_android.so app/src/main/jniLibs/arm64-v8a/libanimcraft_android.so
+          install -D artifacts/arm32/libanimcraft_android.so app/src/main/jniLibs/armeabi-v7a/libanimcraft_android.so
+          file app/src/main/jniLibs/arm64-v8a/libanimcraft_android.so
+          file app/src/main/jniLibs/armeabi-v7a/libanimcraft_android.so
+
+      - name: Commit generated native libraries
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/jniLibs/arm64-v8a/libanimcraft_android.so app/src/main/jniLibs/armeabi-v7a/libanimcraft_android.so
+          if git diff --cached --quiet; then
+            echo "Native libraries are already up to date."
+          else
+            git commit -m "build(android): publish native Rust libraries"
+            git push origin HEAD:main
+          fi

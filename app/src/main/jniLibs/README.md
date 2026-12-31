@@ -1,24 +1,23 @@
 # Native Libraries (`jniLibs`)
 
-Direktori ini disiapkan untuk hasil build **library Rust asli** (`crates/animcraft-android`):
+Library native Rust untuk Android dihasilkan otomatis oleh workflow **Android Native CI**.
 
-- `arm64-v8a/libanimcraft_android.so` ← dari target Rust `aarch64-linux-android`
-- `armeabi-v7a/libanimcraft_android.so` ← dari target Rust `armv7-linux-androideabi`
-
-## Mengambil hasil build dari GitHub Actions
-
-Workflow **Android Native CI** mengunggah dua artifact terpisah setelah kompilasi berhasil:
-
-- `animcraft-native-aarch64-linux-android`
-- `animcraft-native-armv7-linux-androideabi`
-
-Unduh artifact dari halaman run Android Native CI, ekstrak masing-masing, lalu salin file `libanimcraft_android.so` ke folder ABI yang sesuai di bawah `app/src/main/jniLibs/`.
-
-| ABI Android | Target Rust | Lokasi file |
+| ABI Android | Target Rust | File |
 |---|---|---|
-| `arm64-v8a` | `aarch64-linux-android` | `app/src/main/jniLibs/arm64-v8a/libanimcraft_android.so` |
-| `armeabi-v7a` | `armv7-linux-androideabi` | `app/src/main/jniLibs/armeabi-v7a/libanimcraft_android.so` |
+| `arm64-v8a` | `aarch64-linux-android` | `arm64-v8a/libanimcraft_android.so` |
+| `armeabi-v7a` | `armv7-linux-androideabi` | `armeabi-v7a/libanimcraft_android.so` |
 
-Setelah menyalin library, bangun ulang APK dan uji pemanggilan `NativeBridge.nativeProjectFormatVersion()` pada perangkat/emulator dengan ABI yang sesuai. Hasil CI hanya membuktikan kompilasi silang berhasil; belum membuktikan pemuatan library atau pemanggilan JNI saat aplikasi berjalan.
+## Alur otomatis
 
-**Catatan:** Jangan membuat file `.so` pengganti atau palsu. Status integrasi JNI baru dapat dinyatakan tervalidasi setelah kedua library asli diuji pada Android.
+1. GitHub Actions mengompilasi crate `animcraft-android` untuk ARM64 dan ARM32.
+2. Kedua hasil kompilasi diunggah sebagai artifact internal workflow.
+3. Job `publish-native` mengunduh artifact, memvalidasi file, lalu menempatkannya ke folder ABI yang sesuai.
+4. Jika ada perubahan, GitHub Actions membuat commit otomatis dengan pesan `build(android): publish native Rust libraries`.
+
+Commit otomatis hanya mengubah folder `app/src/main/jniLibs/**`, yang dikecualikan dari pemicu push workflow ini agar tidak membuat loop CI.
+
+## Validasi
+
+Keberadaan file di repo dan keberhasilan kompilasi belum membuktikan JNI berjalan di perangkat. Setelah library masuk ke APK, pemanggilan `NativeBridge.nativeProjectFormatVersion()` tetap harus diuji pada Android/emulator dengan ABI yang sesuai.
+
+Jangan mengganti library hasil build dengan file placeholder atau palsu.
