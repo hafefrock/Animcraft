@@ -3,8 +3,10 @@
 /// Identitas versi format proyek Animcraft.
 pub const PROJECT_FORMAT_VERSION: u32 = 1;
 
+pub mod drawing;
 pub mod raster;
 
+pub use drawing::{draw_stroke, Brush, BrushError, StrokeCommand, UndoHistory};
 pub use raster::{LayerId, LayerStack, LayerStackError, RasterImage, RasterImageError, RasterLayer, Rgba8};
 
 /// Informasi dasar proyek animasi.
