@@ -30,6 +30,10 @@ const EGL_OPENGL_ES2_BIT: EGLint = 0x0004;
 const EGL_CONTEXT_CLIENT_VERSION: EGLint = 0x3098;
 
 const GL_COLOR_BUFFER_BIT: u32 = 0x00004000;
+const GL_BLEND: u32 = 0x0BE2;
+const GL_ONE: u32 = 1;
+const GL_SRC_ALPHA: u32 = 0x0302;
+const GL_ONE_MINUS_SRC_ALPHA: u32 = 0x0303;
 const GL_VERTEX_SHADER: u32 = 0x8B31;
 const GL_FRAGMENT_SHADER: u32 = 0x8B30;
 const GL_COMPILE_STATUS: u32 = 0x8B81;
@@ -94,6 +98,9 @@ unsafe extern "C" {
     fn glViewport(x: i32, y: i32, width: i32, height: i32);
     fn glClearColor(red: f32, green: f32, blue: f32, alpha: f32);
     fn glClear(mask: u32);
+    fn glEnable(capability: u32);
+    fn glDisable(capability: u32);
+    fn glBlendFuncSeparate(src_rgb: u32, dst_rgb: u32, src_alpha: u32, dst_alpha: u32);
     fn glCreateShader(kind: u32) -> u32;
     fn glShaderSource(shader: u32, count: i32, source: *const *const i8, lengths: *const i32);
     fn glCompileShader(shader: u32);
@@ -422,6 +429,9 @@ impl AndroidGlesSurface {
             glViewport(0, 0, sw, sh);
             glClearColor(0.0, 0.0, 0.0, 0.0);
             glClear(GL_COLOR_BUFFER_BIT);
+            // Use straight-alpha source-over compositing for colored 2D vertices.
+            glEnable(GL_BLEND);
+            glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
             glUseProgram(self.batch_program);
             glBindBuffer(GL_ARRAY_BUFFER, self.vertex_buffer);
             glBufferData(
@@ -464,6 +474,7 @@ impl AndroidGlesSurface {
             );
             glDisableVertexAttribArray(self.batch_position_attribute);
             glDisableVertexAttribArray(self.batch_color_attribute);
+            glDisable(GL_BLEND);
             glBindBuffer(GL_ARRAY_BUFFER, 0);
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
             eglSwapBuffers(self.display, self.surface) != 0
