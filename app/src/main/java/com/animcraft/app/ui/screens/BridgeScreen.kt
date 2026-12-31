@@ -17,11 +17,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeveloperBoard
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -117,15 +120,25 @@ private fun BridgeStatusCard(
     uiState: AnimcraftUiState,
     onCheckVersion: () -> Unit
 ) {
-    val isNative = uiState.isNativeLoaded
-    val accent = if (isNative) {
-        MaterialTheme.colorScheme.tertiary
-    } else {
-        MaterialTheme.colorScheme.secondary
+    val check = uiState.lastBridgeCheck
+    val allOk = check.isLibraryLoaded && check.isCallSucceeded && check.rustFormatVersion != null
+    val partialFail = check.isLibraryLoaded && !check.isCallSucceeded
+
+    val accent = when {
+        allOk -> MaterialTheme.colorScheme.tertiary
+        partialFail -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.secondary
     }
-    val sourceLabel = stringResource(
-        if (isNative) R.string.bridge_source_native else R.string.bridge_source_kotlin
-    )
+    val headlineRes = when {
+        allOk -> R.string.bridge_status_native
+        partialFail -> R.string.bridge_status_loaded_call_failed
+        else -> R.string.bridge_status_kotlin
+    }
+    val iconContainerColor = when {
+        allOk -> MaterialTheme.colorScheme.tertiaryContainer
+        partialFail -> MaterialTheme.colorScheme.errorContainer
+        else -> MaterialTheme.colorScheme.secondaryContainer
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -133,7 +146,7 @@ private fun BridgeStatusCard(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         ),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.5f))
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.55f))
     ) {
         Column(
             modifier = Modifier
@@ -149,11 +162,7 @@ private fun BridgeStatusCard(
                     modifier = Modifier
                         .size(44.dp)
                         .background(
-                            color = if (isNative) {
-                                MaterialTheme.colorScheme.tertiaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.secondaryContainer
-                            },
+                            color = iconContainerColor,
                             shape = MaterialTheme.shapes.small
                         ),
                     contentAlignment = Alignment.Center
@@ -175,9 +184,7 @@ private fun BridgeStatusCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = stringResource(
-                            if (isNative) R.string.bridge_status_native else R.string.bridge_status_kotlin
-                        ),
+                        text = stringResource(headlineRes),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -186,22 +193,64 @@ private fun BridgeStatusCard(
 
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = MaterialTheme.shapes.small,
-                modifier = Modifier.fillMaxWidth()
+                shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("bridge_version_result")
             ) {
-                Text(
-                    text = stringResource(
-                        R.string.bridge_last_result,
-                        uiState.lastBridgeCheck.version,
-                        sourceLabel
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = accent,
-                    modifier = Modifier
-                        .padding(12.dp)
-                        .testTag("bridge_version_result")
-                )
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    JniDiagnosticRow(
+                        label = stringResource(R.string.bridge_diag_load_label),
+                        value = stringResource(
+                            if (check.isLibraryLoaded) R.string.bridge_diag_load_ok else R.string.bridge_diag_load_fail
+                        ),
+                        state = if (check.isLibraryLoaded) DiagState.PASS else DiagState.FAIL,
+                        detail = check.loadError
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    JniDiagnosticRow(
+                        label = stringResource(R.string.bridge_diag_call_label),
+                        value = stringResource(
+                            when {
+                                check.isCallSucceeded -> R.string.bridge_diag_call_ok
+                                check.isLibraryLoaded -> R.string.bridge_diag_call_fail
+                                else -> R.string.bridge_diag_call_skipped
+                            }
+                        ),
+                        state = when {
+                            check.isCallSucceeded -> DiagState.PASS
+                            check.isLibraryLoaded -> DiagState.FAIL
+                            else -> DiagState.PENDING
+                        },
+                        detail = check.callError
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    val rustVersion = check.rustFormatVersion
+                    JniDiagnosticRow(
+                        label = stringResource(R.string.bridge_diag_rust_version_label),
+                        value = if (rustVersion != null) {
+                            stringResource(R.string.bridge_diag_rust_version_ok, rustVersion)
+                        } else {
+                            stringResource(
+                                R.string.bridge_diag_rust_version_unavailable,
+                                check.fallbackFormatVersion
+                            )
+                        },
+                        state = if (rustVersion != null) DiagState.PASS else DiagState.PENDING,
+                        detail = null
+                    )
+                }
             }
+
+            Text(
+                text = stringResource(R.string.bridge_diag_device_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             Button(
                 onClick = onCheckVersion,
@@ -220,6 +269,68 @@ private fun BridgeStatusCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(stringResource(R.string.bridge_check_action))
+            }
+        }
+    }
+}
+
+private enum class DiagState {
+    PASS,
+    FAIL,
+    PENDING
+}
+
+@Composable
+private fun JniDiagnosticRow(
+    label: String,
+    value: String,
+    state: DiagState,
+    detail: String?
+) {
+    val tint = when (state) {
+        DiagState.PASS -> MaterialTheme.colorScheme.tertiary
+        DiagState.FAIL -> MaterialTheme.colorScheme.error
+        DiagState.PENDING -> MaterialTheme.colorScheme.secondary
+    }
+    val icon = when (state) {
+        DiagState.PASS -> Icons.Filled.CheckCircle
+        DiagState.FAIL -> Icons.Filled.ErrorOutline
+        DiagState.PENDING -> Icons.Filled.Schedule
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = value,
+            tint = tint,
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .size(18.dp)
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelMedium,
+                color = tint
+            )
+            if (!detail.isNullOrBlank()) {
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error
+                )
             }
         }
     }

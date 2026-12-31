@@ -50,7 +50,10 @@ data class AnimcraftUiState(
         }
 
     val isNativeLoaded: Boolean
-        get() = lastBridgeCheck.source == NativeBridge.Source.NATIVE_JNI
+        get() = lastBridgeCheck.isLibraryLoaded
+
+    val isJniCallSucceeded: Boolean
+        get() = lastBridgeCheck.isCallSucceeded
 }
 
 class AnimcraftViewModel(

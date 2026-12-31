@@ -86,9 +86,74 @@ class AnimcraftCoreTest {
             "Java_com_animcraft_app_NativeBridge_nativeProjectFormatVersion",
             NativeBridge.JNI_SYMBOL
         )
-        assertEquals(
-            NativeBridge.Source.KOTLIN_FALLBACK,
-            NativeBridge().projectFormatVersion().source
+        // Di JVM host tanpa library Android ARM, native .so tidak dimuat dan tidak boleh crash.
+        val result = NativeBridge().projectFormatVersion()
+        assertEquals(false, result.isLibraryLoaded)
+        assertEquals(false, result.isCallSucceeded)
+        assertEquals(null, result.rustFormatVersion)
+        assertEquals(NativeBridge.Source.KOTLIN_FALLBACK, result.source)
+    }
+
+    @Test
+    fun bridge_menangani_unsatisfied_link_error_saat_load_tanpa_crash() {
+        val bridge = NativeBridge(
+            loadLibraryAction = { throw UnsatisfiedLinkError("no animcraft_android in java.library.path") }
         )
+        val result = bridge.projectFormatVersion()
+
+        assertEquals(false, result.isLibraryLoaded)
+        assertEquals(false, result.isCallSucceeded)
+        assertEquals(null, result.rustFormatVersion)
+        assertEquals(AnimcraftCore.PROJECT_FORMAT_VERSION, result.version)
+        assertEquals(NativeBridge.Source.KOTLIN_FALLBACK, result.source)
+        assertTrue(result.loadError?.contains("UnsatisfiedLinkError") == true)
+    }
+
+    @Test
+    fun bridge_menangani_unsatisfied_link_error_saat_panggil_metode_jni() {
+        val bridge = NativeBridge(
+            loadLibraryAction = { NativeBridge.LoadResult(isLoaded = true) },
+            invokeNativeVersion = { throw UnsatisfiedLinkError("symbol missing") }
+        )
+        val result = bridge.projectFormatVersion()
+
+        assertEquals(true, result.isLibraryLoaded)
+        assertEquals(false, result.isCallSucceeded)
+        assertEquals(null, result.rustFormatVersion)
+        assertEquals(NativeBridge.Source.KOTLIN_FALLBACK, result.source)
+        assertTrue(result.callError?.contains("UnsatisfiedLinkError") == true)
+    }
+
+    @Test
+    fun bridge_menangani_exception_saat_panggil_metode_jni() {
+        val bridge = NativeBridge(
+            loadLibraryAction = { NativeBridge.LoadResult(isLoaded = true) },
+            invokeNativeVersion = { throw IllegalStateException("JNI bridge failure") }
+        )
+        val result = bridge.projectFormatVersion()
+
+        assertEquals(true, result.isLibraryLoaded)
+        assertEquals(false, result.isCallSucceeded)
+        assertEquals(null, result.rustFormatVersion)
+        assertEquals(NativeBridge.Source.KOTLIN_FALLBACK, result.source)
+        assertTrue(result.callError?.contains("IllegalStateException") == true)
+    }
+
+    @Test
+    fun bridge_membedakan_sukses_simulasi_jvm_dari_fallback() {
+        // Pengujian logika alur JVM saja (bukan bukti pemanggilan .so Rust di perangkat Android).
+        val bridge = NativeBridge(
+            loadLibraryAction = { NativeBridge.LoadResult(isLoaded = true) },
+            invokeNativeVersion = { 1 }
+        )
+        val result = bridge.projectFormatVersion()
+
+        assertEquals(true, result.isLibraryLoaded)
+        assertEquals(true, result.isCallSucceeded)
+        assertEquals(1, result.rustFormatVersion)
+        assertEquals(1, result.version)
+        assertEquals(NativeBridge.Source.NATIVE_JNI, result.source)
+        assertEquals(null, result.loadError)
+        assertEquals(null, result.callError)
     }
 }
