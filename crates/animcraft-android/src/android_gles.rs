@@ -4,10 +4,12 @@
 //! program, and a dynamic vertex buffer. It can clear the surface or draw one
 //! solid rectangle or a validated indexed DrawFrame2D batch.
 
-use animcraft_core::raster::{LayerStack, RasterImageError};
+use animcraft_core::drawing::Brush;
+use animcraft_core::raster::{LayerId, LayerStack, RasterImageError, Rgba8};
+use animcraft_core::RasterDocument;
 use animcraft_renderer::renderer2d::{Color, DrawFrame2D, Vertex2D};
 use animcraft_renderer::TextureData;
-use jni::objects::{JByteArray, JFloatArray, JIntArray, JObject};
+use jni::objects::{JByteArray, JFloatArray, JIntArray, JObject, JString};
 use jni::sys::{jboolean, jfloat, jlong, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
 use std::collections::HashMap;
@@ -1216,6 +1218,301 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRenderRect(
         } else {
             JNI_FALSE
         }
+    })
+    .unwrap_or(JNI_FALSE)
+}
+
+
+static NEXT_RASTER_DOCUMENT_HANDLE: AtomicU64 = AtomicU64::new(1);
+static RASTER_DOCUMENTS: OnceLock<Mutex<HashMap<jlong, RasterDocument>>> = OnceLock::new();
+
+fn raster_documents() -> &'static Mutex<HashMap<jlong, RasterDocument>> {
+    RASTER_DOCUMENTS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn register_raster_document(document: RasterDocument) -> jlong {
+    let id = match NEXT_RASTER_DOCUMENT_HANDLE.fetch_update(
+        Ordering::Relaxed,
+        Ordering::Relaxed,
+        |current| {
+            (current > 0 && current <= jlong::MAX as u64)
+                .then(|| current.checked_add(1))
+                .flatten()
+        },
+    ) {
+        Ok(id) => id,
+        Err(_) => return 0,
+    };
+    let handle = id as jlong;
+    let mut documents = raster_documents()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    documents.insert(handle, document);
+    handle
+}
+
+fn with_raster_document<R>(
+    handle: jlong,
+    operation: impl FnOnce(&mut RasterDocument) -> R,
+) -> Option<R> {
+    if handle <= 0 {
+        return None;
+    }
+    let mut documents = raster_documents()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    documents.get_mut(&handle).map(operation)
+}
+
+fn destroy_raster_document(handle: jlong) {
+    if handle <= 0 {
+        return;
+    }
+    raster_documents()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .remove(&handle);
+}
+
+/// Creates a CPU raster document and returns an opaque positive handle.
+#[no_mangle]
+pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeCreateRasterDocument(
+    _env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    width: i32,
+    height: i32,
+    history_capacity: i32,
+) -> jlong {
+    if width <= 0 || height <= 0 || history_capacity < 0 {
+        return 0;
+    }
+    match RasterDocument::new(width as u32, height as u32, history_capacity as usize) {
+        Ok(document) => register_raster_document(document),
+        Err(_) => 0,
+    }
+}
+
+/// Releases a raster document handle. Repeated or stale handles are harmless.
+#[no_mangle]
+pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeDestroyRasterDocument(
+    _env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    handle: jlong,
+) {
+    destroy_raster_document(handle);
+}
+
+/// Adds a transparent layer and returns its opaque positive ID.
+#[no_mangle]
+pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRasterAddLayer(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    handle: jlong,
+    name: JString<'_>,
+) -> jlong {
+    let name = match env.get_string(&name) {
+        Ok(value) => value.to_string_lossy().into_owned(),
+        Err(_) => return 0,
+    };
+    with_raster_document(handle, |document| {
+        document.add_layer(name).map(|id| id.get() as jlong).unwrap_or(0)
+    })
+    .unwrap_or(0)
+}
+
+/// Removes a layer while preserving its pixels in the undo command.
+#[no_mangle]
+pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRasterRemoveLayer(
+    _env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    handle: jlong,
+    layer_id: jlong,
+) -> jboolean {
+    let Some(id) = u64::try_from(layer_id).ok().and_then(LayerId::from_raw) else {
+        return JNI_FALSE;
+    };
+    with_raster_document(handle, |document| {
+        if document.remove_layer(id).is_ok() { JNI_TRUE } else { JNI_FALSE }
+    })
+    .unwrap_or(JNI_FALSE)
+}
+
+/// Changes layer order; index zero is the bottom-most layer.
+#[no_mangle]
+pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRasterMoveLayer(
+    _env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    handle: jlong,
+    layer_id: jlong,
+    target_index: i32,
+) -> jboolean {
+    let Some(id) = u64::try_from(layer_id).ok().and_then(LayerId::from_raw) else {
+        return JNI_FALSE;
+    };
+    if target_index < 0 {
+        return JNI_FALSE;
+    }
+    with_raster_document(handle, |document| {
+        if document.move_layer(id, target_index as usize).is_ok() { JNI_TRUE } else { JNI_FALSE }
+    })
+    .unwrap_or(JNI_FALSE)
+}
+
+/// Renames a layer and records the operation in project history.
+#[no_mangle]
+pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRasterRenameLayer(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    handle: jlong,
+    layer_id: jlong,
+    name: JString<'_>,
+) -> jboolean {
+    let Some(id) = u64::try_from(layer_id).ok().and_then(LayerId::from_raw) else {
+        return JNI_FALSE;
+    };
+    let name = match env.get_string(&name) {
+        Ok(value) => value.to_string_lossy().into_owned(),
+        Err(_) => return JNI_FALSE,
+    };
+    with_raster_document(handle, |document| {
+        if document.rename_layer(id, name).is_ok() { JNI_TRUE } else { JNI_FALSE }
+    })
+    .unwrap_or(JNI_FALSE)
+}
+
+/// Updates layer visibility and records the operation in project history.
+#[no_mangle]
+pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRasterSetLayerVisibility(
+    _env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    handle: jlong,
+    layer_id: jlong,
+    visible: jboolean,
+) -> jboolean {
+    let Some(id) = u64::try_from(layer_id).ok().and_then(LayerId::from_raw) else {
+        return JNI_FALSE;
+    };
+    with_raster_document(handle, |document| {
+        if document.set_layer_visibility(id, visible != JNI_FALSE).is_ok() { JNI_TRUE } else { JNI_FALSE }
+    })
+    .unwrap_or(JNI_FALSE)
+}
+
+/// Updates layer opacity in the inclusive range 0..=255.
+#[no_mangle]
+pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRasterSetLayerOpacity(
+    _env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    handle: jlong,
+    layer_id: jlong,
+    opacity: i32,
+) -> jboolean {
+    let Some(id) = u64::try_from(layer_id).ok().and_then(LayerId::from_raw) else {
+        return JNI_FALSE;
+    };
+    let Ok(opacity) = u8::try_from(opacity) else {
+        return JNI_FALSE;
+    };
+    with_raster_document(handle, |document| {
+        if document.set_layer_opacity(id, opacity).is_ok() { JNI_TRUE } else { JNI_FALSE }
+    })
+    .unwrap_or(JNI_FALSE)
+}
+
+/// Draws one interpolated brush segment or eraser segment into a raster layer.
+#[no_mangle]
+pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRasterDrawStroke(
+    _env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    handle: jlong,
+    layer_id: jlong,
+    diameter: i32,
+    red: i32,
+    green: i32,
+    blue: i32,
+    alpha: i32,
+    from_x: jfloat,
+    from_y: jfloat,
+    to_x: jfloat,
+    to_y: jfloat,
+    eraser: jboolean,
+) -> jboolean {
+    let Some(id) = u64::try_from(layer_id).ok().and_then(LayerId::from_raw) else {
+        return JNI_FALSE;
+    };
+    let (Ok(diameter), Ok(red), Ok(green), Ok(blue), Ok(alpha)) = (
+        u32::try_from(diameter),
+        u8::try_from(red),
+        u8::try_from(green),
+        u8::try_from(blue),
+        u8::try_from(alpha),
+    ) else {
+        return JNI_FALSE;
+    };
+    let brush = if eraser != JNI_FALSE {
+        Brush::eraser_with_strength(diameter, alpha)
+    } else {
+        Brush::new(diameter, Rgba8::rgba(red, green, blue, alpha))
+    };
+    let Ok(brush) = brush else {
+        return JNI_FALSE;
+    };
+    with_raster_document(handle, |document| {
+        if document.draw_stroke(id, brush, [from_x, from_y], [to_x, to_y]).is_ok() {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
+    })
+    .unwrap_or(JNI_FALSE)
+}
+
+/// Undoes the most recent stroke or layer operation.
+#[no_mangle]
+pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRasterUndo(
+    _env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    handle: jlong,
+) -> jboolean {
+    with_raster_document(handle, |document| {
+        if document.undo().unwrap_or(false) { JNI_TRUE } else { JNI_FALSE }
+    })
+    .unwrap_or(JNI_FALSE)
+}
+
+/// Redoes the next stroke or layer operation.
+#[no_mangle]
+pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRasterRedo(
+    _env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    handle: jlong,
+) -> jboolean {
+    with_raster_document(handle, |document| {
+        if document.redo().unwrap_or(false) { JNI_TRUE } else { JNI_FALSE }
+    })
+    .unwrap_or(JNI_FALSE)
+}
+
+/// Composites a raster document and presents it through an owner-thread GLES2 surface.
+#[no_mangle]
+pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRasterRender(
+    _env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    document_handle: jlong,
+    surface_handle: jlong,
+    x: jfloat,
+    y: jfloat,
+    width: jfloat,
+    height: jfloat,
+) -> jboolean {
+    with_raster_document(document_handle, |document| {
+        with_surface(surface_handle, |renderer| {
+            match renderer.upload_layer_stack(document.layers()) {
+                Ok(true) if renderer.present_texture(x, y, width, height) => JNI_TRUE,
+                _ => JNI_FALSE,
+            }
+        })
+        .unwrap_or(JNI_FALSE)
     })
     .unwrap_or(JNI_FALSE)
 }
