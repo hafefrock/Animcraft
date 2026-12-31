@@ -308,6 +308,7 @@ struct AndroidGlesSurface {
     texture_uv_attribute: u32,
     texture_sampler_uniform: i32,
     texture_id: u32,
+    texture_uploaded: bool,
 }
 
 impl AndroidGlesSurface {
@@ -469,7 +470,7 @@ impl AndroidGlesSurface {
             window, display, surface, context, program, position_attribute, color_uniform,
             vertex_buffer, batch_program, batch_position_attribute, batch_color_attribute,
             index_buffer, texture_program, texture_position_attribute, texture_uv_attribute,
-            texture_sampler_uniform, texture_id,
+            texture_sampler_uniform, texture_id, texture_uploaded: false,
         })
     }
 
@@ -491,13 +492,14 @@ impl AndroidGlesSurface {
             );
             glBindTexture(GL_TEXTURE_2D, 0);
         }
+        self.texture_uploaded = true;
         true
     }
 
     fn present_texture(&mut self, x: f32, y: f32, width: f32, height: f32) -> bool {
         let sw = unsafe { ANativeWindow_getWidth(self.window) };
         let sh = unsafe { ANativeWindow_getHeight(self.window) };
-        if sw <= 0 || sh <= 0 || width <= 0.0 || height <= 0.0
+        if !self.texture_uploaded || sw <= 0 || sh <= 0 || width <= 0.0 || height <= 0.0
             || ![x, y, width, height].iter().all(|v| v.is_finite()) {
             return false;
         }
