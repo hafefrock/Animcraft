@@ -13,10 +13,11 @@ JavaScript adalah bahasa scripting dan ekstensi resmi Animcraft untuk plugin, au
 ## Status pengerjaan
 
 - Tahap 0: selesai; integrasi JNI Rust telah dijalankan dan mengembalikan format proyek v1 pada perangkat Android.
-- Tahap 1: sedang berjalan. Kontrak GPU, geometri 2D, jalur GLES2, batch rendering, upload/sampling tekstur, validasi batas tekstur, dan pembersihan resource saat EGL context tidak dapat dibuat current telah diimplementasikan pada sisi native. Workflow publikasi native diserialisasi dan Rust CI, Android Native CI (ARM64/ARM32), serta Android APK Build berhasil pada commit `ad28b34`. Renderer JNI belum dihubungkan ke `NativeBridge.kt`; verifikasi visual dan lifecycle Surface/context pada perangkat Android masih wajib. Lihat `docs/stage-1-gpu-abstraction.md` dan `docs/android-native-bridge.md`.
+- Tahap 1: selesai untuk cakupan build, integrasi, dan pengujian perangkat yang dilaporkan. Renderer GLES2 native telah dihubungkan ke Kotlin. Empat mode visual (clear, rectangle, indexed batch, RGBA8 texture) serta rotasi, pause/resume, navigasi tab, dan Surface/Presenter recreation berhasil diuji pada perangkat. Pemulihan EGL context loss yang terjadi secara alami belum dipaksa dan diverifikasi terpisah. Lihat `docs/stage-1-gpu-abstraction.md` dan `docs/android-native-bridge.md`.
+- Tahap 2: sedang berjalan. `animcraft-core` memiliki model raster RGBA8, layer stack, brush stroke source-over, perintah perubahan piksel, serta undo/redo terbatas. Implementasi belum dihubungkan ke JNI/GLES2 atau UI. Lihat `docs/stage-2-raster-layers.md`.
 - Evaluasi library eksternal: evaluasi awal Skia, usvg/resvg, animasi SVG, dan FFmpeg dicatat di `docs/technology-evaluation-rendering-svg-media.md`.
 - JavaScript: arsitektur runtime, API ekstensi, dan kandidat engine dicatat di `docs/javascript-runtime-extension-architecture.md`. QuickJS-NG melalui rquickjs dan Boa masih kandidat prototype; belum ada engine atau dependency yang ditambahkan.
-- Tahap 2 dan seterusnya: belum dimulai.
+- Tahap 3 dan seterusnya: belum dimulai.
 
 ## Tahapan
 
