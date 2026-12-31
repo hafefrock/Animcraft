@@ -126,7 +126,7 @@ unsafe fn compile_shader(kind: u32, source: &str) -> Result<u32, ()> {
     if shader == 0 {
         return Err(());
     }
-    let pointer = source.as_ptr();
+    let pointer = source.as_ptr() as *const i8;
     glShaderSource(shader, 1, &pointer, ptr::null());
     glCompileShader(shader);
     let mut status = 0;
