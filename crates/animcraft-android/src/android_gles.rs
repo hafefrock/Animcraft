@@ -29,6 +29,7 @@ const EGL_WINDOW_BIT: EGLint = 0x0004;
 const EGL_RENDERABLE_TYPE: EGLint = 0x3040;
 const EGL_OPENGL_ES2_BIT: EGLint = 0x0004;
 const EGL_CONTEXT_CLIENT_VERSION: EGLint = 0x3098;
+const EGL_CONTEXT_LOST: EGLint = 0x300E;
 
 const GL_COLOR_BUFFER_BIT: u32 = 0x00004000;
 const GL_BLEND: u32 = 0x0BE2;
@@ -104,6 +105,7 @@ unsafe extern "C" {
     fn eglDestroySurface(display: EGLDisplay, surface: EGLSurface) -> EGLBoolean;
     fn eglDestroyContext(display: EGLDisplay, context: EGLContext) -> EGLBoolean;
     fn eglTerminate(display: EGLDisplay) -> EGLBoolean;
+    fn eglGetError() -> EGLint;
 }
 
 #[link(name = "GLESv2")]
@@ -526,14 +528,22 @@ impl AndroidGlesSurface {
             return false;
         }
         unsafe {
+            // Clear a bounded number of stale GL errors before measuring this operation.
+            for _ in 0..16 {
+                if glGetError() == GL_NO_ERROR {
+                    break;
+                }
+            }
             let mut max_texture_size = 0;
             glGetIntegerv(GL_MAX_TEXTURE_SIZE, &mut max_texture_size);
-            if max_texture_size <= 0 || width > max_texture_size || height > max_texture_size {
+            if glGetError() != GL_NO_ERROR
+                || max_texture_size <= 0
+                || width > max_texture_size
+                || height > max_texture_size
+            {
+                self.texture_uploaded = false;
                 return false;
             }
-            // Discard errors left by unrelated prior rendering calls so this
-            // result reports only failures from this texture upload operation.
-            while glGetError() != GL_NO_ERROR {}
             glBindTexture(GL_TEXTURE_2D, self.texture_id);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -551,7 +561,14 @@ impl AndroidGlesSurface {
                 texture.pixels().as_ptr().cast(),
             );
             glBindTexture(GL_TEXTURE_2D, 0);
-            let upload_succeeded = glGetError() == GL_NO_ERROR;
+            let mut upload_succeeded = true;
+            for _ in 0..16 {
+                if glGetError() != GL_NO_ERROR {
+                    upload_succeeded = false;
+                } else {
+                    break;
+                }
+            }
             self.texture_uploaded = upload_succeeded;
             upload_succeeded
         }
@@ -775,22 +792,27 @@ impl AndroidGlesSurface {
 impl Drop for AndroidGlesSurface {
     fn drop(&mut self) {
         unsafe {
-            eglMakeCurrent(self.display, self.surface, self.surface, self.context);
-            glDeleteTextures(1, &self.texture_id);
-            glDeleteProgram(self.texture_program);
-            glDeleteBuffers(1, &self.index_buffer);
-            glDeleteBuffers(1, &self.vertex_buffer);
-            glDeleteProgram(self.batch_program);
-            glDeleteProgram(self.program);
-            eglMakeCurrent(
-                self.display,
-                ptr::null_mut(),
-                ptr::null_mut(),
-                ptr::null_mut(),
-            );
-            eglDestroySurface(self.display, self.surface);
-            eglDestroyContext(self.display, self.context);
-            eglTerminate(self.display);
+            // GL deletion is valid only while a compatible context is current.
+            // If Android has lost it, EGL context destruction releases its objects.
+            if eglMakeCurrent(self.display, self.surface, self.surface, self.context) != 0 {
+                glDeleteTextures(1, &self.texture_id);
+                glDeleteProgram(self.texture_program);
+                glDeleteBuffers(1, &self.index_buffer);
+                glDeleteBuffers(1, &self.vertex_buffer);
+                glDeleteProgram(self.batch_program);
+                glDeleteProgram(self.program);
+                let _ = eglMakeCurrent(
+                    self.display,
+                    ptr::null_mut(),
+                    ptr::null_mut(),
+                    ptr::null_mut(),
+                );
+            } else {
+                let _egl_error = eglGetError();
+            }
+            let _ = eglDestroySurface(self.display, self.surface);
+            let _ = eglDestroyContext(self.display, self.context);
+            let _ = eglTerminate(self.display);
             ANativeWindow_release(self.window);
         }
     }
