@@ -2,29 +2,28 @@
 
 ## Subtahap 1.1 — Kontrak GPU dan geometri 2D backend-neutral
 
-Status: implementasi awal; belum menandai Tahap 1 selesai.
+Status: implementasi awal dan pengujian otomatis tersedia; belum menandai Tahap 1 selesai.
 
-### Yang ditambahkan
-- Crate Rust baru `animcraft-renderer`, terpisah dari core aplikasi dan JNI.
-- Kontrak GPU bersama: jenis backend Vulkan/OpenGL ES, format surface, konfigurasi ukuran surface, kapabilitas, dan trait `GpuBackend`.
-- Validasi dimensi surface agar ukuran nol ditolak.
-- Renderer 2D awal yang mengubah rectangle pixel-space (origin kiri-atas) menjadi empat vertex NDC dan enam indeks (dua segitiga).
-- Tes unit untuk konfigurasi surface, validasi viewport/geometri, serta hasil konversi koordinat.
+### Yang tersedia
+- Crate Rust `animcraft-renderer`, terpisah dari core dan JNI.
+- Kontrak GPU: Vulkan/OpenGL ES, format surface, ukuran surface, kapabilitas, dan trait `GpuBackend`.
+- Kebijakan pemilihan backend: mode otomatis memprioritaskan Vulkan dan fallback ke OpenGL ES; preferensi eksplisit tidak melakukan fallback diam-diam.
+- Pemeriksaan kapabilitas minimum untuk pipeline 2D: surface presentation, indexed draw, dan batas tekstur nonzero.
+- Renderer 2D awal yang mengubah rectangle pixel-space (origin kiri-atas) menjadi empat vertex NDC dan enam indeks.
 
-### Batasan yang diketahui
-- Belum ada implementasi backend Vulkan atau OpenGL ES.
-- Belum ada koneksi Android `Surface`/ANativeWindow ke renderer.
-- Belum ada shader, pipeline GPU, swapchain, atau presentasi frame ke layar.
-- Karena itu, kode ini baru kontrak dan pembentukan draw-list; belum membuktikan pixel tampil di perangkat.
+### Batasan
+- Belum ada adapter GPU Vulkan atau OpenGL ES yang membuat device/context nyata.
+- Belum ada koneksi Android `Surface`/ANativeWindow, lifecycle surface, shader, pipeline GPU, swapchain, atau presentasi frame.
+- Pemilihan backend saat ini hanya mengolah kapabilitas yang dilaporkan adapter; belum mendeteksi GPU perangkat secara langsung.
 
-### Kriteria subtahap berikutnya
-1. Pilih jalur backend Android dengan fallback yang terdefinisi.
-2. Implementasikan lifecycle surface Android dan resize.
-3. Implementasikan pipeline GPU untuk draw-list 2D.
-4. Tambahkan pengujian integrasi dan verifikasi render pada perangkat Android.
+## Kriteria implementasi GPU berikutnya
+1. Tambahkan adapter Android yang dapat membuat dan melaporkan kapabilitas backend nyata.
+2. Hubungkan lifecycle surface Android dan resize.
+3. Buat pipeline GPU untuk draw-list 2D.
+4. Tangani surface loss, pause/resume, dan perangkat tanpa dukungan.
+5. Verifikasi frame benar-benar tampil di perangkat Android.
 
 ## Validasi
-Jalankan:
 ```sh
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings

@@ -8,6 +8,7 @@ pub mod gpu;
 pub mod renderer2d;
 
 pub use gpu::{
-    BackendError, GpuBackend, GpuBackendKind, GpuCapabilities, SurfaceConfig, SurfaceFormat,
+    select_backend, BackendError, GpuBackend, GpuBackendKind, GpuBackendPreference,
+    GpuCapabilities, SurfaceConfig, SurfaceFormat,
 };
 pub use renderer2d::{Color, DrawFrame2D, Rect, Renderer2D, Vertex2D};
