@@ -57,9 +57,11 @@ impl DrawFrame2D {
         if self.indices.len() % 3 != 0 {
             return Err("Jumlah indeks harus membentuk triangle");
         }
-        if self.vertices.iter().any(|vertex| {
-            !vertex.position[0].is_finite() || !vertex.position[1].is_finite()
-        }) {
+        if self
+            .vertices
+            .iter()
+            .any(|vertex| !vertex.position[0].is_finite() || !vertex.position[1].is_finite())
+        {
             return Err("Posisi vertex harus berupa angka finite");
         }
         if self
@@ -122,9 +124,8 @@ impl Renderer2D {
             return Err("Transformasi geometri menghasilkan posisi non-finite");
         }
 
-        self.vertices.extend(
-            positions.map(|position| Vertex2D { position, color }),
-        );
+        self.vertices
+            .extend(positions.map(|position| Vertex2D { position, color }));
         self.indices
             .extend([base, base + 1, base + 2, base, base + 2, last_index]);
         Ok(())
