@@ -6,7 +6,8 @@ enum class RendererVisualTestMode {
     CLEAR_FRAME,
     COLORED_RECT,
     INDEXED_BATCH,
-    RGBA8_TEXTURE
+    RGBA8_TEXTURE,
+    RASTER_DOCUMENT
 }
 
 /**
