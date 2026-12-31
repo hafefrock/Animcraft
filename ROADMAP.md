@@ -3,7 +3,14 @@
 Dokumen ini adalah urutan resmi pengembangan. Pekerjaan dilakukan berurutan; tahap berikutnya tidak dimulai sebelum kriteria tahap aktif terpenuhi atau pengecualian teknis dicatat.
 
 ## Prinsip produk
+
 Animcraft adalah studio animasi Android dengan pendekatan **2D-first**. Konten karakter, gambar, rig, timeline, dan komposisi utama adalah 2D. Fitur 3D berperan sebagai latar, objek, kamera, dan lingkungan pendukung produksi 2D.
+
+## Status pengerjaan
+
+- Tahap 0: selesai; integrasi JNI Rust telah dijalankan dan mengembalikan format proyek v1 pada perangkat Android.
+- Tahap 1: sedang berjalan. Subtahap 1.1 menyiapkan kontrak GPU backend-neutral dan pembentukan draw-list 2D. Backend Android dan presentasi GPU belum tersedia.
+- Tahap 2 dan seterusnya: belum dimulai.
 
 ## Tahapan
 
@@ -27,6 +34,7 @@ Animcraft adalah studio animasi Android dengan pendekatan **2D-first**. Konten k
 | 15 | Optimasi dan stabilisasi | Kinerja, kompatibilitas perangkat, crash testing, rilis |
 
 ## Definisi selesai
+
 Setiap tahap harus memiliki:
 1. Implementasi sesuai ruang lingkup tahap.
 2. Pengujian otomatis yang relevan.

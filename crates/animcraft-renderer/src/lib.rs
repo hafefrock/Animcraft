@@ -1,0 +1,14 @@
+//! Backend-neutral rendering foundations for Animcraft.
+//!
+//! This crate defines the GPU boundary and builds validated 2D draw lists.
+//! Platform-specific GPU devices and Android surface attachment are implemented
+//! by later Stage 1 steps; this crate does not claim to submit pixels yet.
+
+pub mod gpu;
+pub mod renderer2d;
+
+pub use gpu::{
+    BackendError, GpuBackend, GpuBackendKind, GpuCapabilities, SurfaceConfig,
+    SurfaceFormat,
+};
+pub use renderer2d::{Color, DrawFrame2D, Rect, Renderer2D, Vertex2D};

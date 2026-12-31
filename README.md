@@ -4,20 +4,21 @@ Studio animasi **2D-first** untuk Android, dengan mesin inti Rust dan kerangka a
 
 ## Arsitektur
 - Mesin inti: Rust (`crates/animcraft-core`).
+- Renderer dan kontrak GPU: Rust (`crates/animcraft-renderer`).
 - Batas library native Android: Rust `cdylib` (`crates/animcraft-android` → `libanimcraft_android.so`).
 - Aplikasi Android dan integrasi platform: Kotlin + Jetpack Compose (`app/`, namespace `com.animcraft.app`).
 - Target ABI native: `arm64-v8a` (`aarch64-linux-android`) dan `armeabi-v7a` (`armv7-linux-androideabi`).
 - Fokus utama: produksi animasi 2D; 3D digunakan sebagai latar, objek, kamera, dan lingkungan pendukung.
 
 ## Status Saat Ini
-**Tahap 0 — Fondasi proyek dan integrasi Android (Tahap 0.4: kerangka Android & konfigurasi ABI/JNI).**
+**Tahap 0 selesai setelah validasi JNI langsung pada perangkat Android. Tahap 1 sedang berjalan — subtahap 1.1 (kontrak GPU dan geometri 2D backend-neutral).**
 
-- `app/build.gradle.kts` dikonfigurasi dengan `ndk.abiFilters` untuk `arm64-v8a` dan `armeabi-v7a`.
-- `app/src/main/jniLibs/{arm64-v8a,armeabi-v7a}/` disiapkan untuk menampung `libanimcraft_android.so` hasil kompilasi Rust asli (tidak ada file `.so` palsu).
-- `com.animcraft.app.NativeBridge` memuat `System.loadLibrary("animcraft_android")` dengan fallback Kotlin aman bila library native belum dibundel.
+- `animcraft-renderer` mendefinisikan kontrak GPU untuk Vulkan/OpenGL ES dan konfigurasi surface.
+- Renderer 2D awal menghasilkan draw-list quad berindeks dari rectangle pixel-space.
+- Backend GPU Android, koneksi native surface, shader, dan presentasi frame belum diimplementasikan. Lihat [catatan Tahap 1](docs/stage-1-gpu-abstraction.md).
 
 ## Pengembangan & Pengujian
-Ikuti tahapan pada [ROADMAP.md](ROADMAP.md) secara berurutan. Jangan memulai Tahap 1 sebelum kriteria Tahap 0 selesai dan JNI diuji dengan library Rust asli pada perangkat/emulator Android.
+Ikuti tahapan pada [ROADMAP.md](ROADMAP.md) secara berurutan. Jangan menandai tahap selesai sebelum kriteria otomatis dan verifikasi perangkat yang relevan terpenuhi.
 
 ```sh
 # Build dan uji sisi Android

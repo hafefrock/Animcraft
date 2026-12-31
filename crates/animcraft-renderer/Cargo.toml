@@ -1,0 +1,10 @@
+[package]
+name = "animcraft-renderer"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+license = "Apache-2.0"
+description = "Backend-neutral GPU contracts and 2D draw-list generation for Animcraft"
+
+[lib]
+path = "src/lib.rs"

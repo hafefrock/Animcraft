@@ -2,5 +2,6 @@
 resolver = "2"
 members = [
     "crates/animcraft-core",
+    "crates/animcraft-renderer",
     "crates/animcraft-android",
 ]
