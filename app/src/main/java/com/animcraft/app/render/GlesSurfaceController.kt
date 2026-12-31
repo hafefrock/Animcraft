@@ -30,6 +30,7 @@ class GlesSurfaceController<S : Any>(
     private var surfaceHeight: Int = 0
     private var selectedMode: RendererVisualTestMode = RendererVisualTestMode.CLEAR_FRAME
     private var textureUploaded: Boolean = false
+    private var activeRasterDocumentHandle: Long = 0L
     private var isPaused: Boolean = false
     private var isReleased: Boolean = false
     private var isLibraryLoaded: Boolean = false
@@ -187,34 +188,25 @@ class GlesSurfaceController<S : Any>(
         executor.post {
             if (isReleased) return@post
             assertOwnerThread()
-            if (documentHandle <= 0L || activeHandle == 0L || isPaused) {
+            if (documentHandle <= 0L) {
                 emitStatus(
                     lastFrameSucceeded = false,
-                    statusMessage = "Dokumen raster atau presenter belum siap",
-                    lastError = "Pastikan dokumen dibuat dan Surface GLES2 aktif"
+                    statusMessage = "Handle dokumen raster tidak valid",
+                    lastError = "Buat dokumen raster terlebih dahulu"
                 )
                 return@post
             }
-            try {
-                val ok = api.renderRaster(documentHandle, activeHandle, 0f, 0f, 1f, 1f)
+            activeRasterDocumentHandle = documentHandle
+            selectedMode = RendererVisualTestMode.RASTER_DOCUMENT
+            if (activeHandle == 0L || isPaused) {
                 emitStatus(
-                    lastFrameSucceeded = ok,
-                    statusMessage = if (ok) "Dokumen raster berhasil dikirim ke GLES2" else "Render dokumen raster gagal",
-                    lastError = if (ok) null else "nativeRasterRender mengembalikan false"
+                    lastFrameSucceeded = null,
+                    statusMessage = "Dokumen raster siap; menunggu presenter GLES2",
+                    lastError = null
                 )
-            } catch (error: UnsatisfiedLinkError) {
-                emitStatus(
-                    lastFrameSucceeded = false,
-                    statusMessage = "Simbol JNI raster render tidak tersedia",
-                    lastError = formatError("UnsatisfiedLinkError", error)
-                )
-            } catch (error: Exception) {
-                emitStatus(
-                    lastFrameSucceeded = false,
-                    statusMessage = "Pemanggilan render raster gagal",
-                    lastError = formatError(error::class.java.simpleName, error)
-                )
+                return@post
             }
+            renderCurrentFrameOnOwnerThread(allowRecovery = true)
         }
     }
 
@@ -354,6 +346,11 @@ class GlesSurfaceController<S : Any>(
                     )
                 }
 
+                RendererVisualTestMode.RASTER_DOCUMENT -> {
+                    activeRasterDocumentHandle > 0L &&
+                        api.renderRaster(activeRasterDocumentHandle, handle, 0f, 0f, 1f, 1f)
+                }
+
                 RendererVisualTestMode.RGBA8_TEXTURE -> {
                     val uploadedOk = if (textureUploaded) {
                         true
@@ -490,6 +487,7 @@ class GlesSurfaceController<S : Any>(
         RendererVisualTestMode.COLORED_RECT -> "Rectangle"
         RendererVisualTestMode.INDEXED_BATCH -> "Indexed Batch"
         RendererVisualTestMode.RGBA8_TEXTURE -> "Tekstur RGBA8"
+        RendererVisualTestMode.RASTER_DOCUMENT -> "Dokumen Raster"
     }
 
     private fun formatError(type: String, error: Throwable): String {
