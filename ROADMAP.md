@@ -6,10 +6,13 @@ Dokumen ini adalah urutan resmi pengembangan. Pekerjaan dilakukan berurutan; tah
 
 Animcraft adalah studio animasi Android dengan pendekatan **2D-first**. Konten karakter, gambar, rig, timeline, dan komposisi utama adalah 2D. Fitur 3D berperan sebagai latar, objek, kamera, dan lingkungan pendukung produksi 2D.
 
+SVG adalah format aset animasi, bukan hanya format gambar vector. Animcraft menargetkan impor elemen SVG yang tetap dapat diedit, konversi animasi SVG yang didukung ke timeline/keyframe Animcraft, serta playback dan rendering vector. Batas kompatibilitas SVG/SMIL/CSS akan didokumentasikan secara eksplisit.
+
 ## Status pengerjaan
 
 - Tahap 0: selesai; integrasi JNI Rust telah dijalankan dan mengembalikan format proyek v1 pada perangkat Android.
-- Tahap 1: sedang berjalan. Subtahap 1.1 menyiapkan kontrak GPU backend-neutral dan pembentukan draw-list 2D. Backend Android dan presentasi GPU belum tersedia.
+- Tahap 1: sedang berjalan. Kontrak GPU, geometri 2D, jalur GLES2, batch rendering, dan upload/sampling tekstur telah diimplementasikan pada sisi native; cross-build CI terbaru berhasil. Verifikasi visual pada perangkat Android dan penanganan lifecycle/context GPU masih wajib. Lihat `docs/stage-1-gpu-abstraction.md`.
+- Evaluasi library eksternal: evaluasi awal Skia, usvg/resvg, animasi SVG, dan FFmpeg dicatat di `docs/technology-evaluation-rendering-svg-media.md`. Belum ada dependency baru yang ditambahkan atau migrasi renderer yang dilakukan.
 - Tahap 2 dan seterusnya: belum dimulai.
 
 ## Tahapan
@@ -17,11 +20,11 @@ Animcraft adalah studio animasi Android dengan pendekatan **2D-first**. Konten k
 | Tahap | Nama | Kriteria utama |
 |---:|---|---|
 | 0 | Fondasi proyek dan integrasi Android | Struktur repo, workspace Rust, kerangka Android, CI dasar, dan dokumentasi build tervalidasi |
-| 1 | Abstraksi GPU dan renderer 2D | Inisialisasi GPU, surface Android, pipeline 2D, dan uji render dasar |
+| 1 | Abstraksi GPU dan renderer 2D | Backend terpilih melalui evaluasi/prototype, inisialisasi GPU, surface Android, pipeline 2D, upload texture, lifecycle, dan uji render perangkat |
 | 2 | Gambar raster dan sistem layer | Kanvas raster, brush dasar, layer, undo/redo |
 | 3 | Timeline dan frame-by-frame | Timeline, frame, exposure sheet, onion skin |
-| 4 | Keyframe dan tween | Keyframe, interpolasi, easing, playback |
-| 5 | Renderer vektor | Path, stroke, fill, transformasi |
+| 4 | Keyframe dan tween | Keyframe, interpolasi, easing, playback; model track dapat menggerakkan properti elemen SVG |
+| 5 | Renderer vektor dan SVG animation | Path, stroke, fill, transformasi, impor SVG yang editable, identitas/hierarki elemen, playback SVG melalui timeline Animcraft, importer subset SMIL/CSS, serta laporan fitur yang tidak didukung |
 | 6 | Bone rigging dan IK | Skeleton 2D, parent bone, inverse kinematics |
 | 7 | Deformasi mesh | Mesh karakter, weight, deformasi |
 | 8 | Renderer 3D | Import glTF/GLB, mesh, material, depth |
@@ -32,6 +35,15 @@ Animcraft adalah studio animasi Android dengan pendekatan **2D-first**. Konten k
 | 13 | Ekspor video | Render frame, encoding Android, ekspor video |
 | 14 | UI editor lengkap | Workspace editor, panel, tool, timeline, manajemen aset |
 | 15 | Optimasi dan stabilisasi | Kinerja, kompatibilitas perangkat, crash testing, rilis |
+
+## Gerbang pemilihan library
+
+- Skia adalah kandidat utama renderer 2D, bukan keputusan migrasi final. ARM64 dan ARM32, ukuran binary, performa, lifecycle GPU, dan uji perangkat harus dibuktikan.
+- usvg/resvg hanya diperlakukan sebagai kandidat parsing/rendering SVG statis; keduanya bukan mesin playback animasi SVG.
+- Timeline/keyframe Animcraft adalah model playback kanonis. Importer SMIL/CSS dilakukan bertahap dan tidak mengeksekusi script SVG.
+- Skottie dapat dievaluasi untuk Lottie, terpisah dari SVG.
+- FFmpeg dievaluasi untuk media/export dengan audit konfigurasi dan lisensi LGPL/GPL sebelum dependency dimasukkan.
+- Jalur GLES2 yang sudah ada tidak boleh dihapus sebelum pengganti lolos semua gerbang kompatibilitas dan uji.
 
 ## Definisi selesai
 
