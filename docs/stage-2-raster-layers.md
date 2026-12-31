@@ -53,6 +53,7 @@ Implementasi fondasi core dimulai. API ini masih berupa model data Rust dan belu
 - `ProjectHistory` menyediakan satu urutan undo/redo global untuk operasi stroke dan layer. Operasi yang dicatat harus sudah diterapkan ke stack; mutasi langsung di luar riwayat tidak otomatis dapat di-undo.
 - Model raster belum memiliki handle dokumen native yang terhubung ke JNI; upload texture GLES2 masih menerima buffer RGBA8 dari sisi Kotlin. Penyimpanan proyek dan UI Android juga belum dihubungkan ke model raster.
 - Loop compositing sudah memakai iterasi buffer RGBA8 langsung untuk mengurangi overhead akses piksel; benchmark dan verifikasi kinerja kanvas resolusi besar belum dilakukan.
+- Renderer menyediakan `TextureData::try_from_rgba8_slice` untuk menyalin RGBA8 dengan alokasi fallible. Backend Android memiliki seam native `upload_layer_stack`, yang mengompositkan `LayerStack` di Rust lalu mengirim hasilnya ke upload GLES2. Seam ini belum dipanggil JNI karena registry/handle dokumen raster belum dibuat; bridge Kotlin saat ini tetap memakai upload buffer RGBA8.
 
 ## Validasi
 
