@@ -16,6 +16,7 @@ fn project_format_version() -> jint {
 /// `com.animcraft.app.NativeBridge.nativeProjectFormatVersion()`.
 ///
 /// Parameter objek adalah receiver dari metode native instance Kotlin.
+#[allow(non_snake_case)]
 #[no_mangle]
 pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeProjectFormatVersion(
     _env: JNIEnv<'_>,
