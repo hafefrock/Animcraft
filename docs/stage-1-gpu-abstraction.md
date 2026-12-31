@@ -49,3 +49,19 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --all-targets
 ```
+
+
+## Subtahap 1.3 — Kontrak data tekstur CPU
+
+Status: tipe data tekstur RGBA8 backend-neutral tersedia dan diuji otomatis; upload ke GPU belum diimplementasikan.
+
+### Yang diimplementasikan
+- `TextureData` menyimpan dimensi, format, dan byte piksel secara owned.
+- Format awal `Rgba8Unorm`: empat byte per piksel dengan urutan kanal R, G, B, A.
+- Baris piksel disimpan berurutan dari atas ke bawah.
+- Konstruktor menolak dimensi nol, perhitungan ukuran yang overflow, dan panjang buffer yang tidak tepat.
+- API menyediakan akses dimensi, format, slice byte, dan pemindahan buffer tanpa salinan melalui `into_pixels()`.
+
+### Batasan
+- Ini baru validasi data CPU; belum membuat objek texture GPU, belum melakukan upload GLES2, dan belum menambahkan sampling ke shader.
+- Batas ukuran maksimum perangkat harus diperiksa oleh backend GPU ketika upload benar-benar ditambahkan.

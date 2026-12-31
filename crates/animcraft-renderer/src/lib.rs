@@ -6,9 +6,11 @@
 
 pub mod gpu;
 pub mod renderer2d;
+pub mod texture;
 
 pub use gpu::{
     select_backend, BackendError, GpuBackend, GpuBackendKind, GpuBackendPreference,
     GpuCapabilities, SurfaceConfig, SurfaceFormat,
 };
 pub use renderer2d::{Color, DrawFrame2D, Rect, Renderer2D, Vertex2D};
+pub use texture::{TextureData, TextureDataError, TextureFormat};
