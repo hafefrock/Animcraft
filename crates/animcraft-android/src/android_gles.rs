@@ -9,8 +9,12 @@ use animcraft_renderer::TextureData;
 use jni::objects::{JByteArray, JFloatArray, JIntArray, JObject};
 use jni::sys::{jboolean, jfloat, jlong, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
+use std::collections::HashMap;
 use std::ffi::{c_void, CString};
 use std::ptr;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
+use std::thread::{self, ThreadId};
 
 type EGLDisplay = *mut c_void;
 type EGLConfig = *mut c_void;
@@ -310,6 +314,78 @@ unsafe fn create_vertex_color_program() -> Result<(u32, u32, u32), ()> {
         return Err(());
     }
     Ok((program, position as u32, color as u32))
+}
+
+// EGL contexts are thread-affine. The registry validates opaque handles and
+// confines every operation and destruction to the thread that created the surface.
+// The unsafe Send implementation is sound only because access is serialized by
+// SURFACES and with_surface/destroy_surface enforce the recorded owner ThreadId.
+unsafe impl Send for AndroidGlesSurface {}
+
+struct SurfaceEntry {
+    owner: ThreadId,
+    renderer: Box<AndroidGlesSurface>,
+}
+
+static NEXT_SURFACE_HANDLE: AtomicU64 = AtomicU64::new(1);
+static SURFACES: OnceLock<Mutex<HashMap<jlong, SurfaceEntry>>> = OnceLock::new();
+
+fn surface_registry() -> &'static Mutex<HashMap<jlong, SurfaceEntry>> {
+    SURFACES.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn register_surface(renderer: AndroidGlesSurface) -> jlong {
+    let id = NEXT_SURFACE_HANDLE.fetch_add(1, Ordering::Relaxed);
+    if id == 0 || id > jlong::MAX as u64 {
+        return 0;
+    }
+    let handle = id as jlong;
+    let entry = SurfaceEntry {
+        owner: thread::current().id(),
+        renderer: Box::new(renderer),
+    };
+    let mut surfaces = surface_registry()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if surfaces.insert(handle, entry).is_some() {
+        return 0;
+    }
+    handle
+}
+
+fn with_surface<R>(handle: jlong, operation: impl FnOnce(&mut AndroidGlesSurface) -> R) -> Option<R> {
+    if handle <= 0 {
+        return None;
+    }
+    let mut surfaces = surface_registry()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let entry = surfaces.get_mut(&handle)?;
+    if entry.owner != thread::current().id() {
+        return None;
+    }
+    Some(operation(&mut entry.renderer))
+}
+
+fn destroy_surface(handle: jlong) {
+    if handle <= 0 {
+        return;
+    }
+    let entry = {
+        let mut surfaces = surface_registry()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if surfaces
+            .get(&handle)
+            .is_some_and(|entry| entry.owner == thread::current().id())
+        {
+            surfaces.remove(&handle)
+        } else {
+            None
+        }
+    };
+    // Drop outside the registry lock; EGL cleanup remains on the owner thread.
+    drop(entry);
 }
 
 struct AndroidGlesSurface {
@@ -827,7 +903,7 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeCreateGlesSurfa
 ) -> jlong {
     let created = unsafe { AndroidGlesSurface::create(&mut env, surface) };
     match created {
-        Ok(renderer) => Box::into_raw(Box::new(renderer)) as jlong,
+        Ok(renderer) => register_surface(renderer),
         Err(()) => 0,
     }
 }
@@ -843,20 +919,19 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRenderClearFram
     blue: jfloat,
     alpha: jfloat,
 ) -> jboolean {
-    if handle == 0 {
-        return JNI_FALSE;
-    }
-    let renderer = unsafe { &mut *(handle as *mut AndroidGlesSurface) };
     let channels = [red, green, blue, alpha];
     if channels.iter().any(|value| !value.is_finite()) {
         return JNI_FALSE;
     }
     let clamped = channels.map(|value| value.clamp(0.0, 1.0));
-    if renderer.present_clear(clamped[0], clamped[1], clamped[2], clamped[3]) {
-        JNI_TRUE
-    } else {
-        JNI_FALSE
-    }
+    with_surface(handle, |renderer| {
+        if renderer.present_clear(clamped[0], clamped[1], clamped[2], clamped[3]) {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
+    })
+    .unwrap_or(JNI_FALSE)
 }
 
 /// Uploads tightly packed RGBA8 pixels into the surface-owned GLES2 texture.
@@ -892,12 +967,14 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeUploadTextureRg
         Ok(value) => value,
         Err(_) => return JNI_FALSE,
     };
-    let renderer = unsafe { &mut *(handle as *mut AndroidGlesSurface) };
-    if renderer.upload_texture_rgba8(&texture) {
-        JNI_TRUE
-    } else {
-        JNI_FALSE
-    }
+    with_surface(handle, |renderer| {
+        if renderer.upload_texture_rgba8(&texture) {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
+    })
+    .unwrap_or(JNI_FALSE)
 }
 
 /// Draws the most recently uploaded RGBA8 texture into normalized top-left bounds.
@@ -911,15 +988,14 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRenderTexture(
     width: jfloat,
     height: jfloat,
 ) -> jboolean {
-    if handle == 0 {
-        return JNI_FALSE;
-    }
-    let renderer = unsafe { &mut *(handle as *mut AndroidGlesSurface) };
-    if renderer.present_texture(x, y, width, height) {
-        JNI_TRUE
-    } else {
-        JNI_FALSE
-    }
+    with_surface(handle, |renderer| {
+        if renderer.present_texture(x, y, width, height) {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
+    })
+    .unwrap_or(JNI_FALSE)
 }
 
 /// Destroys the presenter and releases its EGL and ANativeWindow resources.
@@ -929,11 +1005,7 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeDestroyGlesSurf
     _this: JObject<'_>,
     handle: jlong,
 ) {
-    if handle != 0 {
-        unsafe {
-            drop(Box::from_raw(handle as *mut AndroidGlesSurface));
-        }
-    }
+    destroy_surface(handle);
 }
 
 /// Converts JNI batch geometry through the backend-neutral renderer contract.
@@ -982,9 +1054,6 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRenderBatch(
     vertices: JFloatArray<'_>,
     indices: JIntArray<'_>,
 ) -> jboolean {
-    if handle == 0 {
-        return JNI_FALSE;
-    }
     let vertex_len = match env.get_array_length(&vertices) {
         Ok(length) => length as usize,
         Err(_) => return JNI_FALSE,
@@ -1016,26 +1085,28 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRenderBatch(
     if packed_vertices.iter().any(|value| !value.is_finite()) {
         return JNI_FALSE;
     }
-    let renderer = unsafe { &mut *(handle as *mut AndroidGlesSurface) };
-    let viewport_width = unsafe { ANativeWindow_getWidth(renderer.window) };
-    let viewport_height = unsafe { ANativeWindow_getHeight(renderer.window) };
-    if viewport_width <= 0 || viewport_height <= 0 {
-        return JNI_FALSE;
-    }
-    let (gpu_vertices, gpu_indices) = match convert_draw_frame_batch(
-        &packed_vertices,
-        &raw_indices,
-        viewport_width as u32,
-        viewport_height as u32,
-    ) {
-        Some(batch) => batch,
-        None => return JNI_FALSE,
-    };
-    if renderer.present_batch(&gpu_vertices, &gpu_indices) {
-        JNI_TRUE
-    } else {
-        JNI_FALSE
-    }
+    with_surface(handle, |renderer| {
+        let viewport_width = unsafe { ANativeWindow_getWidth(renderer.window) };
+        let viewport_height = unsafe { ANativeWindow_getHeight(renderer.window) };
+        if viewport_width <= 0 || viewport_height <= 0 {
+            return JNI_FALSE;
+        }
+        let (gpu_vertices, gpu_indices) = match convert_draw_frame_batch(
+            &packed_vertices,
+            &raw_indices,
+            viewport_width as u32,
+            viewport_height as u32,
+        ) {
+            Some(batch) => batch,
+            None => return JNI_FALSE,
+        };
+        if renderer.present_batch(&gpu_vertices, &gpu_indices) {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
+    })
+    .unwrap_or(JNI_FALSE)
 }
 
 /// Draw one solid rectangle using normalized top-left coordinates.
@@ -1053,23 +1124,22 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRenderRect(
     blue: jfloat,
     alpha: jfloat,
 ) -> jboolean {
-    if handle == 0 {
-        return JNI_FALSE;
-    }
     let values = [x, y, width, height, red, green, blue, alpha];
     if values.iter().any(|value| !value.is_finite()) {
         return JNI_FALSE;
     }
-    let renderer = unsafe { &mut *(handle as *mut AndroidGlesSurface) };
     let color = [
         red.clamp(0.0, 1.0),
         green.clamp(0.0, 1.0),
         blue.clamp(0.0, 1.0),
         alpha.clamp(0.0, 1.0),
     ];
-    if renderer.present_rect(x, y, width, height, color) {
-        JNI_TRUE
-    } else {
-        JNI_FALSE
-    }
+    with_surface(handle, |renderer| {
+        if renderer.present_rect(x, y, width, height, color) {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
+    })
+    .unwrap_or(JNI_FALSE)
 }
