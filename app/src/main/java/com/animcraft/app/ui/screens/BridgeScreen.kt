@@ -49,6 +49,7 @@ import com.animcraft.app.R
 import com.animcraft.app.data.AbiTargetSpec
 import com.animcraft.app.data.AnimcraftCatalog
 import com.animcraft.app.ui.AnimcraftUiState
+import com.animcraft.app.ui.components.GlesRendererTestCard
 
 @Composable
 fun BridgeScreen(
@@ -86,6 +87,10 @@ fun BridgeScreen(
                 uiState = uiState,
                 onCheckVersion = onCheckVersion
             )
+        }
+
+        item {
+            GlesRendererTestCard()
         }
 
         item {
