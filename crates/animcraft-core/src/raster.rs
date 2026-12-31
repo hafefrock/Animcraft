@@ -320,8 +320,7 @@ impl LayerStack {
     /// Pemanggil yang membutuhkan penanganan kegagalan alokasi harus memakai
     /// metode try_composite.
     pub fn composite(&self) -> RasterImage {
-        self.try_composite()
-            .expect("alokasi gambar komposit gagal")
+        self.try_composite().expect("alokasi gambar komposit gagal")
     }
 }
 
