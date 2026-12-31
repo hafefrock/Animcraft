@@ -1,10 +1,50 @@
 # Batas Native Android
 
-## Status: Tahap 0.2.2 — antarmuka JNI awal
+## Status: Tahap 0.3 — konfigurasi target Android
 
 Crate `animcraft-android` adalah batas library native untuk aplikasi Android.
 Crate ini menghasilkan `libanimcraft_android.so` melalui tipe keluaran
 `cdylib`, dan bergantung pada `animcraft-core` untuk logika lintas platform.
+
+## ABI dan target Rust
+
+Animcraft menyiapkan dua target Android:
+
+| ABI Android | Target Rust | Linker NDK |
+|---|---|---|
+| `arm64-v8a` | `aarch64-linux-android` | `aarch64-linux-android21-clang` |
+| `armeabi-v7a` | `armv7-linux-androideabi` | `armv7a-linux-androideabi21-clang` |
+
+API Android minimum untuk konfigurasi linker saat ini adalah 21. Konfigurasi
+linker disimpan di `.cargo/config.toml`. CI Android native memasang NDK
+`27.2.12479018` dan membangun kedua target secara terpisah.
+
+## Build lokal
+
+Pasang Android NDK dan pastikan direktori LLVM prebuilt NDK masuk ke `PATH`.
+Kemudian pasang target Rust:
+
+```sh
+rustup target add aarch64-linux-android armv7-linux-androideabi
+```
+
+Di Linux x86_64, tambahkan direktori berikut ke `PATH` (sesuaikan lokasi SDK):
+
+```sh
+export PATH="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
+```
+
+Build library untuk ARM64 dan ARM32:
+
+```sh
+cargo build --package animcraft-android --release --target aarch64-linux-android
+cargo build --package animcraft-android --release --target armv7-linux-androideabi
+```
+
+Hasil yang diharapkan:
+
+- `target/aarch64-linux-android/release/libanimcraft_android.so`
+- `target/armv7-linux-androideabi/release/libanimcraft_android.so`
 
 ## Kontrak Kotlin ↔ Rust
 
@@ -36,14 +76,15 @@ class NativeBridge {
 Jika package atau nama kelas diubah di proyek Kotlin, simbol JNI juga harus
 disesuaikan. Untuk tahap ini, pertahankan kontrak di atas agar kedua sisi cocok.
 
-## Batasan tahap ini
+## Batasan dan validasi
 
 - Binding hanya menyediakan pemeriksaan versi format proyek.
-- Belum ada konfigurasi target Android/NDK; itu bagian tahap 0.3.
-- Belum ada pemanggilan dari aplikasi Kotlin atau verifikasi perangkat.
+- Workflow CI menguji cross-compilation dan keberadaan file `.so`, bukan
+  pemasangan atau pemanggilan JNI di perangkat Android.
+- Verifikasi pemanggilan Kotlin ↔ Rust pada perangkat/emulator masih diperlukan.
 - Build host dan unit test tidak membuktikan library sudah berjalan di Android.
 
-## Pemeriksaan lokal
+## Pemeriksaan host
 
 Jalankan dari direktori utama repository:
 
