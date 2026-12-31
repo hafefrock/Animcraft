@@ -1,6 +1,6 @@
 # Batas Native Android
 
-## Status: Tahap 1 — native renderer tersedia, integrasi Kotlin dan verifikasi perangkat tertunda
+## Status: Tahap 1 — integrasi renderer dan pengujian perangkat dasar selesai
 
 Crate `animcraft-android` adalah batas library native untuk aplikasi Android.
 Crate ini menghasilkan `libanimcraft_android.so` melalui tipe keluaran
@@ -108,13 +108,11 @@ Pemulihan EGL context secara in-place belum didukung.
 ## Batasan dan validasi
 
 - `nativeProjectFormatVersion()` tetap menjadi pemeriksaan versi format proyek.
-- JNI renderer sudah tersedia pada sisi Rust, tetapi deklarasi dan lifecycle-nya
-  belum dihubungkan ke `NativeBridge.kt`.
-- Workflow CI menguji cross-compilation ARM64/ARM32 dan build APK; hal ini tidak
-  membuktikan pemanggilan JNI renderer atau tampilan frame di perangkat.
-- Verifikasi Kotlin ↔ Rust, visual rendering, pause/resume, Surface recreation,
-  dan context-loss recovery (destroy lalu create) masih diperlukan.
-- Build host dan unit test tidak membuktikan library sudah berjalan di Android.
+- JNI renderer telah dihubungkan ke `NativeBridge.kt` melalui host Surface dan controller render Kotlin.
+- Empat mode visual (clear, rectangle, indexed batch, RGBA8 texture) dilaporkan berhasil pada perangkat Android.
+- Rotasi, pause/resume, navigasi tab, dan Surface/Presenter recreation dilaporkan berhasil.
+- Pemulihan EGL context loss secara alami belum dipaksa dan diverifikasi terpisah; strategi pemulihan yang didukung adalah destroy lalu create presenter baru.
+- Build CI tetap bukan pengganti pengujian perangkat nyata.
 
 ## Pemeriksaan host
 
