@@ -273,6 +273,72 @@ impl LayerStack {
         self.layers.insert(target_index, layer);
         Ok(())
     }
+
+    /// Merender seluruh layer menjadi satu gambar RGBA8.
+    ///
+    /// Layer disusun dari indeks 0 (bawah) ke indeks terakhir (atas).
+    /// Layer tersembunyi dilewati dan opacity layer diterapkan saat compositing.
+    pub fn composite(&self) -> RasterImage {
+        let mut output = RasterImage::new(self.width, self.height, Rgba8::TRANSPARENT)
+            .expect("ukuran stack sudah divalidasi saat konstruksi");
+
+        for layer in &self.layers {
+            if !layer.visible || layer.opacity == 0 {
+                continue;
+            }
+
+            for y in 0..self.height {
+                for x in 0..self.width {
+                    let mut source = layer
+                        .image
+                        .pixel(x, y)
+                        .expect("koordinat sesuai ukuran stack");
+                    if source.a == 0 {
+                        continue;
+                    }
+                    source.a = ((u16::from(source.a) * u16::from(layer.opacity) + 127) / 255)
+                        as u8;
+                    if source.a == 0 {
+                        continue;
+                    }
+
+                    let destination = output
+                        .pixel(x, y)
+                        .expect("koordinat sesuai ukuran output");
+                    output
+                        .set_pixel(x, y, source_over(source, destination))
+                        .expect("koordinat sesuai ukuran output");
+                }
+            }
+        }
+
+        output
+    }
+}
+
+fn source_over(source: Rgba8, destination: Rgba8) -> Rgba8 {
+    let source_alpha = u32::from(source.a);
+    let destination_alpha = u32::from(destination.a);
+    let inverse_source_alpha = 255 - source_alpha;
+    let output_alpha =
+        source_alpha + (destination_alpha * inverse_source_alpha + 127) / 255;
+
+    if output_alpha == 0 {
+        return Rgba8::TRANSPARENT;
+    }
+
+    let channel = |source_channel: u8, destination_channel: u8| -> u8 {
+        let numerator = u32::from(source_channel) * source_alpha * 255
+            + u32::from(destination_channel) * destination_alpha * inverse_source_alpha;
+        ((numerator + output_alpha * 127) / (output_alpha * 255)).min(255) as u8
+    };
+
+    Rgba8::rgba(
+        channel(source.r, destination.r),
+        channel(source.g, destination.g),
+        channel(source.b, destination.b),
+        output_alpha.min(255) as u8,
+    )
 }
 
 #[cfg(test)]
@@ -354,6 +420,54 @@ mod tests {
         assert_eq!(stack.layers()[0].id(), second);
         assert_eq!(stack.remove_layer(first).expect("layer ada").id(), first);
         assert!(stack.layer(first).is_none());
+    }
+
+    #[test]
+    fn composite_menggabungkan_layer_dari_bawah_ke_atas() {
+        let mut stack = LayerStack::new(1, 1).expect("stack valid");
+        let background = stack.add_layer("Background").expect("id tersedia");
+        let foreground = stack.add_layer("Foreground").expect("id tersedia");
+        stack
+            .layer_mut(background)
+            .expect("background ada")
+            .image_mut()
+            .set_pixel(0, 0, Rgba8::rgba(0, 0, 255, 255))
+            .expect("koordinat valid");
+        stack
+            .layer_mut(foreground)
+            .expect("foreground ada")
+            .image_mut()
+            .set_pixel(0, 0, Rgba8::rgba(255, 0, 0, 255))
+            .expect("koordinat valid");
+
+        assert_eq!(stack.composite().pixel(0, 0), Ok(Rgba8::rgba(255, 0, 0, 255)));
+    }
+
+    #[test]
+    fn composite_menghormati_visibility_dan_opacity() {
+        let mut stack = LayerStack::new(1, 1).expect("stack valid");
+        let base = stack.add_layer("Base").expect("id tersedia");
+        let overlay = stack.add_layer("Overlay").expect("id tersedia");
+        stack
+            .layer_mut(base)
+            .expect("base ada")
+            .image_mut()
+            .set_pixel(0, 0, Rgba8::rgba(0, 0, 255, 255))
+            .expect("koordinat valid");
+        let top = stack.layer_mut(overlay).expect("overlay ada");
+        top.image_mut()
+            .set_pixel(0, 0, Rgba8::rgba(255, 0, 0, 255))
+            .expect("koordinat valid");
+        top.set_opacity(0);
+
+        assert_eq!(stack.composite().pixel(0, 0), Ok(Rgba8::rgba(0, 0, 255, 255)));
+        stack.layer_mut(overlay).expect("overlay ada").set_opacity(128);
+        let blended = stack.composite().pixel(0, 0).expect("piksel valid");
+        assert!(blended.r >= 127 && blended.r <= 128);
+        assert_eq!(blended.b, 127);
+
+        stack.layer_mut(overlay).expect("overlay ada").set_visible(false);
+        assert_eq!(stack.composite().pixel(0, 0), Ok(Rgba8::rgba(0, 0, 255, 255)));
     }
 
     #[test]
