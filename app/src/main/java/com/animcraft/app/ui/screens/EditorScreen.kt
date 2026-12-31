@@ -27,13 +27,11 @@ import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.Redo
-import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,7 +62,7 @@ import com.animcraft.app.render.AndroidGlesSurfaceHost
 private const val DOCUMENT_SIZE = 2048f
 
 private enum class EditorTool(val label: String) {
-    BRUSH("Kuas"), ERASER("Penghapus"), SELECT("Seleksi"), HAND("Geser")
+    BRUSH("Kuas"), ERASER("Penghapus"), HAND("Geser")
 }
 
 @Composable
@@ -179,7 +177,6 @@ fun EditorScreen(onBack: () -> Unit) {
                     val icon = when (tool) {
                         EditorTool.BRUSH -> Icons.Filled.Brush
                         EditorTool.ERASER -> Icons.Filled.Delete
-                        EditorTool.SELECT -> Icons.Filled.SelectAll
                         EditorTool.HAND -> Icons.Filled.PanTool
                     }
                     Surface(
@@ -224,11 +221,18 @@ fun EditorScreen(onBack: () -> Unit) {
                                 .testTag("editor_canvas_viewport")
                                 .then(
                                     if (selectedTool == EditorTool.HAND) {
-                                        Modifier.pointerInput(selectedTool, zoom) {
-                                            detectTransformGestures { _, pan, gestureZoom, _ ->
-                                                zoom = (zoom * gestureZoom).coerceIn(0.25f, 5f)
-                                                panX += pan.x
-                                                panY += pan.y
+                                        Modifier.pointerInput(selectedTool) {
+                                            detectTransformGestures { centroid, pan, gestureZoom, _ ->
+                                                val oldZoom = zoom
+                                                val newZoom = (oldZoom * gestureZoom).coerceIn(0.25f, 5f)
+                                                val appliedScale = newZoom / oldZoom
+                                                val centerX = size.width / 2f
+                                                val centerY = size.height / 2f
+                                                val focalX = centroid.x - centerX
+                                                val focalY = centroid.y - centerY
+                                                panX = focalX - (focalX - panX) * appliedScale + pan.x
+                                                panY = focalY - (focalY - panY) * appliedScale + pan.y
+                                                zoom = newZoom
                                             }
                                         }
                                     } else Modifier
