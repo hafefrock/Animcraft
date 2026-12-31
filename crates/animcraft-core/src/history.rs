@@ -5,7 +5,10 @@ use crate::raster::{LayerCommand, LayerId, LayerStack, LayerStackError, RasterIm
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProjectCommand {
-    Stroke { layer_id: LayerId, command: StrokeCommand },
+    Stroke {
+        layer_id: LayerId,
+        command: StrokeCommand,
+    },
     Layer(LayerCommand),
 }
 
@@ -44,7 +47,8 @@ impl ProjectCommand {
     fn redo(&self, stack: &mut LayerStack) -> Result<(), ProjectHistoryError> {
         match self {
             Self::Stroke { layer_id, command } => {
-                let layer = stack.layer_mut(*layer_id)
+                let layer = stack
+                    .layer_mut(*layer_id)
                     .ok_or(ProjectHistoryError::Layer(LayerStackError::InvalidIndex))?;
                 command.redo(layer.image_mut())?;
             }
