@@ -52,9 +52,22 @@ Model dokumen raster, riwayat global, dan kontrak JNI native telah ditambahkan. 
 - `ProjectHistory` menyediakan satu urutan undo/redo global untuk operasi stroke dan layer. Operasi yang dicatat harus sudah diterapkan ke stack; mutasi langsung di luar riwayat tidak otomatis dapat di-undo.
 - Handle dokumen raster native memiliki registry terpisah dari presenter GLES2. ID dokumen dan layer bersifat opaque, positif, monotonik, dan tidak menggunakan alamat pointer.
 - JNI menyediakan pembuatan/penghancuran dokumen, operasi layer, stroke/eraser, undo/redo, serta `nativeRasterRender` untuk compositing Rust dan upload texture GLES2. Operasi render wajib dijalankan pada thread pemilik presenter; operasi dokumen CPU diserialisasi oleh registry dokumen.
-- Penyimpanan proyek persisten, input gesture/stylus dari UI, dan integrasi editor Kotlin belum selesai; kontrak JNI telah tersedia tetapi belum menjadi UI gambar siap pakai.
+- Penyimpanan proyek persisten, input gesture/stylus langsung, dan UI editor produksi belum selesai. Panel diagnostik Bridge kini dapat membuat dokumen contoh, menguji brush/eraser, undo/redo, tambah/visibilitas layer, serta merender hasil komposit melalui GLES2. Panel ini adalah alat verifikasi native, bukan UI editor final.
 - Loop compositing sudah memakai iterasi buffer RGBA8 langsung untuk mengurangi overhead akses piksel; benchmark dan verifikasi kinerja kanvas resolusi besar belum dilakukan.
 - Renderer menyediakan `TextureData::try_from_rgba8_slice` untuk menyalin RGBA8 dengan alokasi fallible. `nativeRasterRender` kini memanggil seam `upload_layer_stack`, mengompositkan layer di Rust, menyiapkan texture, lalu mengunggah dan menyajikannya melalui GLES2.
+
+## Panel diagnostik Android
+
+Pada tab **Bridge**, panel **Uji Dokumen Raster Native** menyediakan alur verifikasi dasar:
+
+1. **Buat Dokumen Contoh** membuat kanvas 512×512, dua layer, dan dua stroke berwarna.
+2. **Brush** menambahkan stroke baru ke layer aktif.
+3. **Eraser** menghapus alpha pada layer aktif.
+4. **Undo/Redo** menguji riwayat global dokumen.
+5. **Tambah Layer** dan **Sembunyikan/Tampilkan Aksen** menguji operasi layer.
+6. **Render Dokumen ke GLES2** mengirim hasil komposit ke Surface melalui thread pemilik renderer.
+
+Controller menyimpan handle dokumen aktif sebagai mode render sehingga frame raster dikirim ulang ketika presenter dibuat kembali setelah pause/resume atau Surface recreation. Dokumen dihancurkan ketika panel diagnostik dilepas. Input gambar dengan sentuhan/stylus belum menjadi bagian dari panel ini.
 
 ## Validasi
 
