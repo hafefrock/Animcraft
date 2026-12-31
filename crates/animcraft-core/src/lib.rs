@@ -3,10 +3,12 @@
 /// Identitas versi format proyek Animcraft.
 pub const PROJECT_FORMAT_VERSION: u32 = 1;
 
+pub mod document;
 pub mod drawing;
 pub mod history;
 pub mod raster;
 
+pub use document::{RasterDocument, RasterDocumentError};
 pub use drawing::{draw_stroke, Brush, BrushError, StrokeCommand, UndoHistory};
 pub use history::{ProjectCommand, ProjectHistory, ProjectHistoryError};
 pub use raster::{
