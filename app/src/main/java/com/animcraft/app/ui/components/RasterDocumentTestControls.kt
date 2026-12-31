@@ -12,6 +12,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -26,6 +27,7 @@ import com.animcraft.app.render.AndroidGlesSurfaceHost
 fun RasterDocumentTestControls(host: AndroidGlesSurfaceHost) {
     val bridge = remember { NativeBridge() }
     var documentHandle by remember { mutableStateOf(0L) }
+    val latestDocumentHandle by rememberUpdatedState(documentHandle)
     var activeLayerId by remember { mutableStateOf(0L) }
     var upperLayerId by remember { mutableStateOf(0L) }
     var upperLayerVisible by remember { mutableStateOf(true) }
@@ -33,8 +35,8 @@ fun RasterDocumentTestControls(host: AndroidGlesSurfaceHost) {
 
     DisposableEffect(Unit) {
         onDispose {
-            if (documentHandle > 0L) {
-                runCatching { bridge.nativeDestroyRasterDocument(documentHandle) }
+            if (latestDocumentHandle > 0L) {
+                runCatching { bridge.nativeDestroyRasterDocument(latestDocumentHandle) }
             }
         }
     }
