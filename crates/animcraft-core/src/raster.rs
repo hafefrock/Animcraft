@@ -764,6 +764,24 @@ mod tests {
     }
 
     #[test]
+    fn try_composite_mengembalikan_gambar_rgba8_valid() {
+        let mut stack = LayerStack::new(2, 1).expect("stack valid");
+        let id = stack.add_layer("Ink").expect("id tersedia");
+        stack
+            .layer_mut(id)
+            .expect("layer ada")
+            .image_mut()
+            .set_pixel(1, 0, Rgba8::rgba(12, 34, 56, 255))
+            .expect("koordinat valid");
+
+        let image = stack.try_composite().expect("composite berhasil");
+        assert_eq!(image.width(), 2);
+        assert_eq!(image.height(), 1);
+        assert_eq!(image.pixels().len(), 8);
+        assert_eq!(image.pixel(1, 0), Ok(Rgba8::rgba(12, 34, 56, 255)));
+    }
+
+    #[test]
     fn menolak_indeks_layer_yang_tidak_valid() {
         let mut stack = LayerStack::new(4, 4).expect("stack valid");
         let id = stack.add_layer("Layer").expect("id tersedia");
