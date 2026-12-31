@@ -42,7 +42,7 @@ Implementasi fondasi core dimulai. API ini masih berupa model data Rust dan belu
 
 ## Batasan saat ini
 
-- Belum ada compositing seluruh layer menjadi satu frame.
+- Compositing dasar seluruh layer RGBA8 tersedia dengan urutan bawah-ke-atas serta dukungan visibility dan opacity.
 - Belum ada brush texture, pressure/tilt stylus, smoothing lanjutan, selection, eraser khusus, atau fill tool.
 - Undo/redo saat ini mencakup perubahan piksel pada satu `RasterImage`; operasi layer dan metadata belum masuk command history.
 - Model raster belum terhubung ke JNI, GLES2 texture upload, penyimpanan proyek, atau UI Android.
