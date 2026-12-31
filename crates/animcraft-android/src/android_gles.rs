@@ -353,7 +353,10 @@ fn register_surface(renderer: AndroidGlesSurface) -> jlong {
     handle
 }
 
-fn with_surface<R>(handle: jlong, operation: impl FnOnce(&mut AndroidGlesSurface) -> R) -> Option<R> {
+fn with_surface<R>(
+    handle: jlong,
+    operation: impl FnOnce(&mut AndroidGlesSurface) -> R,
+) -> Option<R> {
     if handle <= 0 {
         return None;
     }
