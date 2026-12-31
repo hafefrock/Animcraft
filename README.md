@@ -11,12 +11,13 @@ Studio animasi **2D-first** untuk Android, dengan mesin inti Rust dan kerangka a
 - Target ABI native: `arm64-v8a` (`aarch64-linux-android`) dan `armeabi-v7a` (`armv7-linux-androideabi`).
 - Fokus utama: produksi animasi 2D; 3D digunakan sebagai latar, objek, kamera, dan lingkungan pendukung.
 - SVG direncanakan sebagai aset yang dapat diedit dan dianimasikan melalui timeline Animcraft, bukan hanya dirasterisasi.
+- JavaScript direncanakan sebagai bahasa scripting/plugin untuk automation, animation scripting, tool, efek, dan ekstensi melalui API host yang terversi.
 
 ## Status Saat Ini
 
 **Tahap 0 selesai. Tahap 1 masih berjalan.** Jalur GLES2 native untuk rectangle, indexed batch, upload RGBA8, dan sampling tekstur sudah ada di repository. CI Rust, Android Native (ARM64/ARM32), dan Android APK Build pada commit `9a08da5` berhasil. Verifikasi visual pada perangkat Android, lifecycle/context GPU, dan integrasi Kotlin untuk jalur render/tekstur tetap belum selesai.
 
-Renderer Skia sedang dievaluasi sebagai kandidat, belum ditambahkan sebagai dependency dan belum menggantikan GLES2. Evaluasi awal SVG animation, usvg/resvg, Skottie, dan FFmpeg tersedia di [evaluasi teknologi](docs/technology-evaluation-rendering-svg-media.md).
+Renderer Skia masih dievaluasi sebagai kandidat dan belum menggantikan GLES2. Evaluasi SVG dan media tersedia di [dokumen teknologi rendering/SVG/media](docs/technology-evaluation-rendering-svg-media.md). Evaluasi JavaScript runtime dan extension API tersedia di [dokumen arsitektur JavaScript](docs/javascript-runtime-extension-architecture.md). QuickJS-NG melalui rquickjs dan Boa masih kandidat prototype; belum ada engine JavaScript yang ditambahkan.
 
 ## Pengembangan & Pengujian
 
