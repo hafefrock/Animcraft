@@ -271,13 +271,12 @@ impl LayerStack {
         Ok(())
     }
 
-    /// Merender seluruh layer menjadi satu gambar RGBA8.
+    /// Merender seluruh layer menjadi satu gambar RGBA8 dengan alokasi fallible.
     ///
     /// Layer disusun dari indeks 0 (bawah) ke indeks terakhir (atas).
     /// Layer tersembunyi dilewati dan opacity layer diterapkan saat compositing.
-    pub fn composite(&self) -> RasterImage {
-        let mut output = RasterImage::new(self.width, self.height, Rgba8::TRANSPARENT)
-            .expect("ukuran stack sudah divalidasi saat konstruksi");
+    pub fn try_composite(&self) -> Result<RasterImage, RasterImageError> {
+        let mut output = RasterImage::new(self.width, self.height, Rgba8::TRANSPARENT)?;
 
         for layer in &self.layers {
             if !layer.visible || layer.opacity == 0 {
@@ -313,7 +312,16 @@ impl LayerStack {
             }
         }
 
-        output
+        Ok(output)
+    }
+
+    /// Versi kompatibilitas yang mengasumsikan alokasi gambar komposit berhasil.
+    ///
+    /// Pemanggil yang membutuhkan penanganan kegagalan alokasi harus memakai
+    /// metode try_composite.
+    pub fn composite(&self) -> RasterImage {
+        self.try_composite()
+            .expect("alokasi gambar komposit gagal")
     }
 }
 
