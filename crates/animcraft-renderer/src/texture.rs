@@ -59,7 +59,9 @@ impl TextureData {
         let expected_len = usize::try_from(width)
             .ok()
             .and_then(|w| usize::try_from(height).ok().and_then(|h| w.checked_mul(h)))
-            .and_then(|pixel_count| pixel_count.checked_mul(TextureFormat::Rgba8Unorm.bytes_per_pixel()))
+            .and_then(|pixel_count| {
+                pixel_count.checked_mul(TextureFormat::Rgba8Unorm.bytes_per_pixel())
+            })
             .ok_or(TextureDataError::SizeOverflow)?;
         if pixels.len() != expected_len {
             return Err(TextureDataError::DataLengthMismatch);
