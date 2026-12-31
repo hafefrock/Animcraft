@@ -237,9 +237,9 @@ unsafe fn create_texture_program() -> Result<(u32, u32, u32, i32), ()> {
     let position_name = CString::new("a_position").map_err(|_| ())?;
     let uv_name = CString::new("a_uv").map_err(|_| ())?;
     let sampler_name = CString::new("u_texture").map_err(|_| ())?;
-    let position = glGetAttribLocation(program, position_name.as_ptr());
-    let uv = glGetAttribLocation(program, uv_name.as_ptr());
-    let sampler = glGetUniformLocation(program, sampler_name.as_ptr());
+    let position = glGetAttribLocation(program, position_name.as_ptr().cast());
+    let uv = glGetAttribLocation(program, uv_name.as_ptr().cast());
+    let sampler = glGetUniformLocation(program, sampler_name.as_ptr().cast());
     if position < 0 || uv < 0 || sampler < 0 {
         glDeleteProgram(program);
         return Err(());
@@ -749,7 +749,7 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRenderClearFram
 /// Uploads tightly packed RGBA8 pixels into the surface-owned GLES2 texture.
 #[no_mangle]
 pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeUploadTextureRgba8(
-    mut env: JNIEnv<'_>, _this: JObject<'_>, handle: jlong, width: i32, height: i32, pixels: JByteArray<'_>,
+    env: JNIEnv<'_>, _this: JObject<'_>, handle: jlong, width: i32, height: i32, pixels: JByteArray<'_>,
 ) -> jboolean {
     if handle == 0 || width <= 0 || height <= 0 { return JNI_FALSE; }
     let expected = match (width as usize).checked_mul(height as usize).and_then(|n| n.checked_mul(4)) {
@@ -832,7 +832,7 @@ fn convert_draw_frame_batch(
 /// positions use NDC and color channels are normalized to [0, 1].
 #[no_mangle]
 pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRenderBatch(
-    mut env: JNIEnv<'_>,
+    env: JNIEnv<'_>,
     _this: JObject<'_>,
     handle: jlong,
     vertices: JFloatArray<'_>,
