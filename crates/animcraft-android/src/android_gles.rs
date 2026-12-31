@@ -1,8 +1,8 @@
 //! Minimal Android EGL/OpenGL ES 2.0 surface backend.
 //!
-//! This module owns the ANativeWindow reference and EGL objects. It currently
-//! clears and presents a frame; draw-list upload and shader-based 2D geometry
-//! are the next renderer integration step.
+//! This module owns the ANativeWindow reference, EGL objects, a GLES2 shader
+//! program, and a dynamic vertex buffer. It can clear the surface or draw one
+//! solid rectangle; batched DrawFrame2D submission remains a later step.
 
 use jni::objects::JObject;
 use jni::sys::{jboolean, jfloat, jlong, JNI_FALSE, JNI_TRUE};
