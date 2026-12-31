@@ -24,6 +24,7 @@ pub enum RasterImageError {
     SizeOverflow,
     PixelOutOfBounds,
     BufferLengthMismatch,
+    AllocationFailed,
 }
 
 /// Buffer gambar RGBA8 dengan baris disimpan dari atas ke bawah.
@@ -41,7 +42,11 @@ impl RasterImage {
         }
 
         let byte_len = Self::expected_byte_len(width, height)?;
-        let mut pixels = vec![0; byte_len];
+        let mut pixels = Vec::new();
+        pixels
+            .try_reserve_exact(byte_len)
+            .map_err(|_| RasterImageError::AllocationFailed)?;
+        pixels.resize(byte_len, 0);
         for pixel in pixels.chunks_exact_mut(4) {
             pixel.copy_from_slice(&[fill.r, fill.g, fill.b, fill.a]);
         }
@@ -195,6 +200,7 @@ pub struct LayerStack {
 pub enum LayerStackError {
     InvalidIndex,
     LayerIdExhausted,
+    ImageAllocationFailed,
 }
 
 impl LayerStack {
@@ -240,7 +246,7 @@ impl LayerStack {
             .ok_or(LayerStackError::LayerIdExhausted)?;
 
         let image = RasterImage::new(self.width, self.height, Rgba8::TRANSPARENT)
-            .expect("ukuran stack sudah divalidasi saat konstruksi");
+            .map_err(|_| LayerStackError::ImageAllocationFailed)?;
         self.layers.push(RasterLayer {
             id,
             name: name.into(),
