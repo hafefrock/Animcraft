@@ -287,28 +287,30 @@ impl LayerStack {
                 continue;
             }
 
-            for y in 0..self.height {
-                for x in 0..self.width {
-                    let mut source = layer
-                        .image
-                        .pixel(x, y)
-                        .expect("koordinat sesuai ukuran stack");
-                    if source.a == 0 {
-                        continue;
-                    }
-                    source.a = ((u16::from(source.a) * u16::from(layer.opacity) + 127) / 255)
-                        as u8;
-                    if source.a == 0 {
-                        continue;
-                    }
-
-                    let destination = output
-                        .pixel(x, y)
-                        .expect("koordinat sesuai ukuran output");
-                    output
-                        .set_pixel(x, y, source_over(source, destination))
-                        .expect("koordinat sesuai ukuran output");
+            // Iterasi langsung pada buffer RGBA8 menghindari validasi koordinat
+            // dan pemanggilan pixel()/set_pixel() untuk setiap piksel.
+            for (source, destination) in layer
+                .image
+                .pixels
+                .chunks_exact(4)
+                .zip(output.pixels.chunks_exact_mut(4))
+            {
+                let mut source_pixel = Rgba8::rgba(source[0], source[1], source[2], source[3]);
+                if source_pixel.a == 0 {
+                    continue;
                 }
+                source_pixel.a = ((u16::from(source_pixel.a)
+                    * u16::from(layer.opacity)
+                    + 127) / 255) as u8;
+                if source_pixel.a == 0 {
+                    continue;
+                }
+
+                let destination_pixel = Rgba8::rgba(
+                    destination[0], destination[1], destination[2], destination[3],
+                );
+                let blended = source_over(source_pixel, destination_pixel);
+                destination.copy_from_slice(&[blended.r, blended.g, blended.b, blended.a]);
             }
         }
 
