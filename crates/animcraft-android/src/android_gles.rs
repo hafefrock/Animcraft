@@ -401,7 +401,6 @@ impl AndroidGlesSurface {
         }
     }
 
-
     fn present_batch(&mut self, packed_vertices: &[f32], indices: &[u16]) -> bool {
         let sw = unsafe { ANativeWindow_getWidth(self.window) };
         let sh = unsafe { ANativeWindow_getHeight(self.window) };
@@ -585,7 +584,6 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeDestroyGlesSurf
     }
 }
 
-
 /// Submit one indexed 2D batch. Each vertex contains x, y, r, g, b, a;
 /// positions use NDC and color channels are normalized to [0, 1].
 #[no_mangle]
@@ -618,8 +616,12 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRenderBatch(
     }
     let mut packed_vertices = vec![0.0_f32; vertex_len];
     let mut raw_indices = vec![0_i32; index_len];
-    if env.get_float_array_region(&vertices, 0, &mut packed_vertices).is_err()
-        || env.get_int_array_region(&indices, 0, &mut raw_indices).is_err()
+    if env
+        .get_float_array_region(&vertices, 0, &mut packed_vertices)
+        .is_err()
+        || env
+            .get_int_array_region(&indices, 0, &mut raw_indices)
+            .is_err()
     {
         return JNI_FALSE;
     }
