@@ -15,7 +15,7 @@ Studio animasi **2D-first** untuk Android, dengan mesin inti Rust dan kerangka a
 
 ## Status Saat Ini
 
-**Tahap 0 selesai. Tahap 1 masih berjalan.** Jalur GLES2 native untuk rectangle, indexed batch, upload RGBA8, dan sampling tekstur sudah ada di repository. CI Rust, Android Native (ARM64/ARM32), dan Android APK Build pada commit `9a08da5` berhasil. Verifikasi visual pada perangkat Android, lifecycle/context GPU, dan integrasi Kotlin untuk jalur render/tekstur tetap belum selesai.
+**Tahap 0 selesai. Tahap 1 masih berjalan.** Jalur GLES2 native untuk rectangle, indexed batch, upload RGBA8, dan sampling tekstur sudah ada di repository. Rust CI, Android Native CI (ARM64/ARM32), dan Android APK Build berhasil pada commit `ad28b34` setelah workflow publikasi native diserialisasi. Implementasi native juga memperkuat validasi upload tekstur dan pembersihan resource ketika EGL context tidak dapat dibuat current. Verifikasi visual pada perangkat Android dan integrasi lifecycle renderer ke Kotlin tetap belum selesai.
 
 Renderer Skia masih dievaluasi sebagai kandidat dan belum menggantikan GLES2. Evaluasi SVG dan media tersedia di [dokumen teknologi rendering/SVG/media](docs/technology-evaluation-rendering-svg-media.md). Evaluasi JavaScript runtime dan extension API tersedia di [dokumen arsitektur JavaScript](docs/javascript-runtime-extension-architecture.md). QuickJS-NG melalui rquickjs dan Boa masih kandidat prototype; belum ada engine JavaScript yang ditambahkan.
 
