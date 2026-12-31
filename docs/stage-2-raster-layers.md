@@ -2,7 +2,7 @@
 
 ## Status
 
-Implementasi fondasi core dimulai. API ini masih berupa model data Rust dan belum dihubungkan ke UI Kotlin atau pipeline GPU.
+Model dokumen raster, riwayat global, dan kontrak JNI native telah ditambahkan. Renderer GLES2 dapat menerima hasil komposit dokumen raster melalui handle native. Integrasi visual editor Kotlin dan pengujian perangkat untuk alur menggambar/layer tetap menjadi gerbang validasi akhir Tahap 2.
 
 ## Model raster
 
@@ -32,12 +32,10 @@ Implementasi fondasi core dimulai. API ini masih berupa model data Rust dan belu
 
 ## Undo/redo
 
-- `LayerCommand`, `LayerHistory`
-- `UndoHistory` menyimpan perintah stroke dengan kapasitas maksimum yang ditentukan saat dibuat.
-- Undo dan redo menerapkan kembali perubahan piksel.
-- Stroke baru setelah undo membuang cabang redo.
-- Saat kapasitas terlampaui, perintah terlama dibuang.
-- `LayerHistory` menyimpan riwayat operasi layer terpisah dari `UndoHistory` untuk stroke.
+- `ProjectHistory` menyimpan satu urutan global untuk operasi stroke dan layer.
+- `RasterDocument` mengatur operasi layer, stroke, compositing, undo, dan redo melalui satu API.
+- Operasi baru setelah undo membuang cabang redo; kapasitas maksimum membuang perintah terlama.
+- `UndoHistory` dan `LayerHistory` tetap tersedia sebagai API tingkat rendah/kompatibilitas.
 
 ## API utama
 
@@ -45,15 +43,18 @@ Implementasi fondasi core dimulai. API ini masih berupa model data Rust dan belu
 - `LayerStack`, `RasterLayer`, `LayerId`
 - `Brush`, `draw_stroke`, `StrokeCommand`
 - `UndoHistory`, `LayerHistory`, `ProjectHistory`
+- `RasterDocument`, `RasterDocumentError`
 
 ## Batasan saat ini
 
 - Compositing seluruh layer RGBA8 tersedia dengan urutan bawah-ke-atas serta dukungan visibility dan opacity. `try_composite()` mengembalikan `Result` agar kegagalan alokasi dapat ditangani; `composite()` dipertahankan sebagai API kompatibilitas yang mengharapkan alokasi berhasil.
 - Belum ada brush texture, pressure/tilt stylus, smoothing lanjutan, selection, atau fill tool.
 - `ProjectHistory` menyediakan satu urutan undo/redo global untuk operasi stroke dan layer. Operasi yang dicatat harus sudah diterapkan ke stack; mutasi langsung di luar riwayat tidak otomatis dapat di-undo.
-- Model raster belum memiliki handle dokumen native yang terhubung ke JNI; upload texture GLES2 masih menerima buffer RGBA8 dari sisi Kotlin. Penyimpanan proyek dan UI Android juga belum dihubungkan ke model raster.
+- Handle dokumen raster native memiliki registry terpisah dari presenter GLES2. ID dokumen dan layer bersifat opaque, positif, monotonik, dan tidak menggunakan alamat pointer.
+- JNI menyediakan pembuatan/penghancuran dokumen, operasi layer, stroke/eraser, undo/redo, serta `nativeRasterRender` untuk compositing Rust dan upload texture GLES2. Operasi render wajib dijalankan pada thread pemilik presenter; operasi dokumen CPU diserialisasi oleh registry dokumen.
+- Penyimpanan proyek persisten, input gesture/stylus dari UI, dan integrasi editor Kotlin belum selesai; kontrak JNI telah tersedia tetapi belum menjadi UI gambar siap pakai.
 - Loop compositing sudah memakai iterasi buffer RGBA8 langsung untuk mengurangi overhead akses piksel; benchmark dan verifikasi kinerja kanvas resolusi besar belum dilakukan.
-- Renderer menyediakan `TextureData::try_from_rgba8_slice` untuk menyalin RGBA8 dengan alokasi fallible. Backend Android memiliki seam native `upload_layer_stack`, yang mengompositkan `LayerStack` di Rust lalu mengirim hasilnya ke upload GLES2. Seam ini belum dipanggil JNI karena registry/handle dokumen raster belum dibuat; bridge Kotlin saat ini tetap memakai upload buffer RGBA8.
+- Renderer menyediakan `TextureData::try_from_rgba8_slice` untuk menyalin RGBA8 dengan alokasi fallible. `nativeRasterRender` kini memanggil seam `upload_layer_stack`, mengompositkan layer di Rust, menyiapkan texture, lalu mengunggah dan menyajikannya melalui GLES2.
 
 ## Validasi
 
