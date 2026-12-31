@@ -100,10 +100,7 @@ mod tests {
 
     #[test]
     fn menerima_texture_rgba8_dengan_ukuran_dan_byte_tepat() {
-        let pixels = vec![
-            255, 0, 0, 255, 0, 255, 0, 255,
-            0, 0, 255, 255, 255, 255, 255, 128,
-        ];
+        let pixels = vec![255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 128];
         let texture = TextureData::new_rgba8(2, 2, pixels.clone()).expect("texture valid");
 
         assert_eq!(texture.width(), 2);
