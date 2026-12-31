@@ -147,6 +147,25 @@ class GlesSurfaceControllerTest {
     }
 
     @Test
+    fun daftar_simbol_jni_raster_cocok_dengan_kontrak_rust() {
+        val expected = listOf(
+            "Java_com_animcraft_app_NativeBridge_nativeCreateRasterDocument",
+            "Java_com_animcraft_app_NativeBridge_nativeDestroyRasterDocument",
+            "Java_com_animcraft_app_NativeBridge_nativeRasterAddLayer",
+            "Java_com_animcraft_app_NativeBridge_nativeRasterRemoveLayer",
+            "Java_com_animcraft_app_NativeBridge_nativeRasterMoveLayer",
+            "Java_com_animcraft_app_NativeBridge_nativeRasterRenameLayer",
+            "Java_com_animcraft_app_NativeBridge_nativeRasterSetLayerVisibility",
+            "Java_com_animcraft_app_NativeBridge_nativeRasterSetLayerOpacity",
+            "Java_com_animcraft_app_NativeBridge_nativeRasterDrawStroke",
+            "Java_com_animcraft_app_NativeBridge_nativeRasterUndo",
+            "Java_com_animcraft_app_NativeBridge_nativeRasterRedo",
+            "Java_com_animcraft_app_NativeBridge_nativeRasterRender"
+        )
+        assertEquals(expected, NativeBridge.RASTER_JNI_SYMBOLS)
+    }
+
+    @Test
     fun data_uji_batch_dan_tekstur_memenuhi_kontrak_rust() {
         assertEquals(4, RendererTestPatterns.clearColor.size)
         assertTrue(RendererTestPatterns.clearColor.all { it.isFinite() && it in 0f..1f })
