@@ -12,31 +12,36 @@ Status: kontrak dan geometri 2D tersedia serta diuji otomatis.
 
 ## Subtahap 1.2 — Android EGL/OpenGL ES surface bootstrap
 
-Status: implementasi awal ditambahkan; menunggu hasil cross-build CI dan verifikasi perangkat.
+Status: EGL/OpenGL ES 2.0 dan jalur gambar persegi panjang shader GLES2 telah diimplementasikan; cross-build CI dan verifikasi perangkat tetap wajib.
 
 ### Yang diimplementasikan
 - Adapter Android khusus target `cfg(target_os = "android")`.
 - Mengambil referensi `ANativeWindow` dari objek Java `Surface`.
 - Membuat EGL display, konfigurasi RGBA8 window surface, dan context OpenGL ES 2.0.
 - Menangani kegagalan setup dengan membersihkan resource yang telah dibuat.
-- Menyediakan JNI untuk membuat presenter, membersihkan frame dengan warna solid, melakukan `eglSwapBuffers`, dan menghancurkan presenter.
+- Menyediakan JNI untuk membuat presenter, membersihkan frame dengan warna solid, menggambar persegi panjang shader, melakukan `eglSwapBuffers`, dan menghancurkan presenter.
+- Mengompilasi shader vertex/fragment GLES2 saat presenter dibuat dan menyimpan program selama lifecycle surface.
+- Menggunakan VBO (`GL_ARRAY_BUFFER`) untuk mengunggah empat vertex rectangle per draw; tidak mengandalkan client-side vertex arrays.
+- `nativeRenderRect` menerima x/y/width/height ternormalisasi (0–1) dengan titik asal kiri atas; kanal warna RGBA dijepit ke rentang 0–1.
 - Presenter membaca ukuran aktual dari `ANativeWindow` pada setiap frame sehingga resize tercermin pada viewport.
 
 ### Batasan yang masih ada
-- Ini adalah bootstrap surface dan clear/present, belum menggambar geometri dari `DrawFrame2D`.
-- Belum ada shader 2D, VBO/IBO, texture upload, atau adapter Vulkan.
+- Jalur GLES2 saat ini menggambar satu rectangle solid per pemanggilan JNI; belum mengonsumsi batch `DrawFrame2D`/indeks dari crate renderer.
+- Belum ada IBO batching, texture upload, blending/layer compositing, atau adapter Vulkan.
 - Handle presenter harus dipakai secara serial pada thread render dan dihancurkan tepat satu kali. Integrasi Kotlin harus mengatur lifecycle `Surface` dan pemanggilan native pada thread yang sama.
 - JNI baru belum ditambahkan ke `NativeBridge.kt`; kontrak Kotlin akan disambungkan setelah cross-build native lolos.
 - Keberhasilan build tidak membuktikan frame tampil di perangkat; verifikasi perangkat tetap wajib.
 
 ## Kriteria lanjutan
 1. Sambungkan metode JNI ke lifecycle `SurfaceHolder.Callback` atau komponen surface yang setara di Kotlin.
-2. Tambahkan shader GLES2 dan upload vertex/index dari draw-list 2D.
-3. Gambar geometri 2D sungguhan, bukan hanya clear color.
+2. Sambungkan draw-list `DrawFrame2D` ke batch upload vertex/index dan render banyak primitive dalam satu frame.
+3. Tambahkan texture upload, blending, dan pengujian render untuk geometri/layer.
 4. Tangani pause/resume, surface recreation, dan thread ownership.
 5. Verifikasi frame tampil di perangkat Android.
 
 ## Validasi
+
+Build CI hanya memvalidasi kompilasi lintas target. Render visual tetap memerlukan uji perangkat Android dengan `Surface` nyata.
 ```sh
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings

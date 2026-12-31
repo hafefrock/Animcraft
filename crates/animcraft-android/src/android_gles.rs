@@ -35,6 +35,8 @@ const GL_COMPILE_STATUS: u32 = 0x8B81;
 const GL_LINK_STATUS: u32 = 0x8B82;
 const GL_FLOAT: u32 = 0x1406;
 const GL_TRIANGLE_STRIP: u32 = 0x0005;
+const GL_ARRAY_BUFFER: u32 = 0x8892;
+const GL_STATIC_DRAW: u32 = 0x88E4;
 
 #[link(name = "android")]
 unsafe extern "C" {
@@ -105,6 +107,10 @@ unsafe extern "C" {
     fn glVertexAttribPointer(index: u32, size: i32, kind: u32, normalized: u8, stride: i32, pointer: *const c_void);
     fn glUniform4f(location: i32, x: f32, y: f32, z: f32, w: f32);
     fn glDrawArrays(mode: u32, first: i32, count: i32);
+    fn glGenBuffers(count: i32, buffers: *mut u32);
+    fn glBindBuffer(target: u32, buffer: u32);
+    fn glBufferData(target: u32, size: isize, data: *const c_void, usage: u32);
+    fn glDeleteBuffers(count: i32, buffers: *const u32);
 }
 
 unsafe fn compile_shader(kind: u32, source: &str) -> Result<u32, ()> {
@@ -151,6 +157,7 @@ struct AndroidGlesSurface {
     program: u32,
     position_attribute: u32,
     color_uniform: i32,
+    vertex_buffer: u32,
 }
 
 impl AndroidGlesSurface {
@@ -239,7 +246,18 @@ impl AndroidGlesSurface {
                 return Err(());
             }
         };
-        Ok(Self { window, display, surface, context, program, position_attribute, color_uniform })
+        let mut vertex_buffer = 0;
+        glGenBuffers(1, &mut vertex_buffer);
+        if vertex_buffer == 0 {
+            glDeleteProgram(program);
+            eglMakeCurrent(display, ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
+            eglDestroySurface(display, surface);
+            eglDestroyContext(display, context);
+            eglTerminate(display);
+            ANativeWindow_release(window);
+            return Err(());
+        }
+        Ok(Self { window, display, surface, context, program, position_attribute, color_uniform, vertex_buffer })
     }
 
     fn present_clear(&mut self, red: f32, green: f32, blue: f32, alpha: f32) -> bool {
@@ -276,9 +294,24 @@ impl AndroidGlesSurface {
             glUseProgram(self.program);
             glUniform4f(self.color_uniform, color[0], color[1], color[2], color[3]);
             glEnableVertexAttribArray(self.position_attribute);
-            glVertexAttribPointer(self.position_attribute, 2, GL_FLOAT, 0, 0, vertices.as_ptr().cast());
+            glBindBuffer(GL_ARRAY_BUFFER, self.vertex_buffer);
+            glBufferData(
+                GL_ARRAY_BUFFER,
+                std::mem::size_of_val(&vertices) as isize,
+                vertices.as_ptr().cast(),
+                GL_STATIC_DRAW,
+            );
+            glVertexAttribPointer(
+                self.position_attribute,
+                2,
+                GL_FLOAT,
+                0,
+                0,
+                ptr::null(),
+            );
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
             glDisableVertexAttribArray(self.position_attribute);
+            glBindBuffer(GL_ARRAY_BUFFER, 0);
             eglSwapBuffers(self.display, self.surface) != 0
         }
     }
