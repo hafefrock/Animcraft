@@ -1,0 +1,341 @@
+//! Brush raster dasar dan riwayat undo/redo berbasis perubahan piksel.
+
+use std::collections::BTreeMap;
+
+use crate::raster::{RasterImage, RasterImageError, Rgba8};
+
+/// Pengaturan brush bundar dengan diameter dalam piksel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Brush {
+    diameter: u32,
+    color: Rgba8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BrushError {
+    InvalidDiameter,
+    InvalidCoordinates,
+    StrokeTooLong,
+}
+
+impl Brush {
+    /// Membuat brush dengan diameter 1 sampai 512 piksel.
+    pub fn new(diameter: u32, color: Rgba8) -> Result<Self, BrushError> {
+        if !(1..=512).contains(&diameter) {
+            return Err(BrushError::InvalidDiameter);
+        }
+        Ok(Self { diameter, color })
+    }
+
+    pub const fn diameter(self) -> u32 {
+        self.diameter
+    }
+
+    pub const fn color(self) -> Rgba8 {
+        self.color
+    }
+}
+
+/// Satu perubahan piksel yang dapat dibalik.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct PixelChange {
+    x: u32,
+    y: u32,
+    before: Rgba8,
+    after: Rgba8,
+}
+
+/// Satu operasi stroke yang sudah diterapkan ke gambar.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct StrokeCommand {
+    changes: Vec<PixelChange>,
+}
+
+impl StrokeCommand {
+    pub fn changed_pixel_count(&self) -> usize {
+        self.changes.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.changes.is_empty()
+    }
+
+    pub fn undo(&self, image: &mut RasterImage) -> Result<(), RasterImageError> {
+        for change in &self.changes {
+            image.set_pixel(change.x, change.y, change.before)?;
+        }
+        Ok(())
+    }
+
+    pub fn redo(&self, image: &mut RasterImage) -> Result<(), RasterImageError> {
+        for change in &self.changes {
+            image.set_pixel(change.x, change.y, change.after)?;
+        }
+        Ok(())
+    }
+}
+
+/// Menggambar satu garis brush dan mengembalikan perintah undo yang ringkas.
+///
+/// Koordinat berada pada ruang piksel gambar; (0,0) adalah pusat piksel kiri atas.
+/// Garis diinterpolasi agar tidak menghasilkan celah di antara sampel.
+pub fn draw_stroke(
+    image: &mut RasterImage,
+    brush: Brush,
+    from: [f32; 2],
+    to: [f32; 2],
+) -> Result<StrokeCommand, BrushError> {
+    if from.iter().chain(to.iter()).any(|value| !value.is_finite()) {
+        return Err(BrushError::InvalidCoordinates);
+    }
+
+    let dx = to[0] - from[0];
+    let dy = to[1] - from[1];
+    let distance = dx.abs().max(dy.abs());
+    if !distance.is_finite() || distance > 1_000_000.0 {
+        return Err(BrushError::StrokeTooLong);
+    }
+
+    let steps = distance.ceil().max(1.0) as u32;
+    let mut original = BTreeMap::new();
+
+    for step in 0..=steps {
+        let t = step as f32 / steps as f32;
+        let x = from[0] + dx * t;
+        let y = from[1] + dy * t;
+        stamp(image, brush, x, y, &mut original)?;
+    }
+
+    let mut changes = Vec::with_capacity(original.len());
+    for ((x, y), before) in original {
+        let after = image
+            .pixel(x, y)
+            .expect("piksel perubahan berasal dari koordinat valid");
+        if before != after {
+            changes.push(PixelChange { x, y, before, after });
+        }
+    }
+
+    Ok(StrokeCommand { changes })
+}
+
+fn stamp(
+    image: &mut RasterImage,
+    brush: Brush,
+    center_x: f32,
+    center_y: f32,
+    original: &mut BTreeMap<(u32, u32), Rgba8>,
+) -> Result<(), BrushError> {
+    let radius = brush.diameter as f32 * 0.5;
+    let min_x = (center_x - radius - 0.5).floor().max(0.0) as u32;
+    let min_y = (center_y - radius - 0.5).floor().max(0.0) as u32;
+    let max_x = (center_x + radius - 0.5)
+        .ceil()
+        .min(image.width().saturating_sub(1) as f32) as u32;
+    let max_y = (center_y + radius - 0.5)
+        .ceil()
+        .min(image.height().saturating_sub(1) as f32) as u32;
+
+    if min_x > max_x || min_y > max_y {
+        return Ok(());
+    }
+
+    let radius_squared = radius * radius;
+    for y in min_y..=max_y {
+        for x in min_x..=max_x {
+            let offset_x = x as f32 + 0.5 - center_x;
+            let offset_y = y as f32 + 0.5 - center_y;
+            if offset_x * offset_x + offset_y * offset_y > radius_squared {
+                continue;
+            }
+
+            let before = image
+                .pixel(x, y)
+                .expect("rentang stamp sudah dibatasi ukuran gambar");
+            original.entry((x, y)).or_insert(before);
+            let after = source_over(brush.color, before);
+            image
+                .set_pixel(x, y, after)
+                .expect("rentang stamp sudah dibatasi ukuran gambar");
+        }
+    }
+    Ok(())
+}
+
+/// Komposit source-over untuk kanal RGBA8 non-premultiplied.
+fn source_over(source: Rgba8, destination: Rgba8) -> Rgba8 {
+    let sa = u32::from(source.a);
+    let da = u32::from(destination.a);
+    let inverse_sa = 255 - sa;
+    let out_a = sa + (da * inverse_sa + 127) / 255;
+    if out_a == 0 {
+        return Rgba8::TRANSPARENT;
+    }
+
+    let blend_channel = |src: u8, dst: u8| -> u8 {
+        let numerator = u32::from(src) * sa * 255
+            + u32::from(dst) * da * inverse_sa;
+        ((numerator + out_a * 127) / (out_a * 255)).min(255) as u8
+    };
+
+    Rgba8::rgba(
+        blend_channel(source.r, destination.r),
+        blend_channel(source.g, destination.g),
+        blend_channel(source.b, destination.b),
+        out_a.min(255) as u8,
+    )
+}
+
+/// Riwayat undo/redo dengan kapasitas maksimum jumlah perintah.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UndoHistory {
+    commands: Vec<StrokeCommand>,
+    cursor: usize,
+    capacity: usize,
+}
+
+impl UndoHistory {
+    pub fn new(capacity: usize) -> Self {
+        Self {
+            commands: Vec::new(),
+            cursor: 0,
+            capacity,
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.commands.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.commands.is_empty()
+    }
+
+    pub fn can_undo(&self) -> bool {
+        self.cursor > 0
+    }
+
+    pub fn can_redo(&self) -> bool {
+        self.cursor < self.commands.len()
+    }
+
+    /// Mencatat stroke yang sudah diterapkan; cabang redo lama dibuang.
+    pub fn push(&mut self, command: StrokeCommand) {
+        if command.is_empty() || self.capacity == 0 {
+            return;
+        }
+
+        self.commands.truncate(self.cursor);
+        self.commands.push(command);
+        self.cursor = self.commands.len();
+
+        if self.commands.len() > self.capacity {
+            let excess = self.commands.len() - self.capacity;
+            self.commands.drain(0..excess);
+            self.cursor = self.cursor.saturating_sub(excess);
+        }
+    }
+
+    pub fn undo(&mut self, image: &mut RasterImage) -> Result<bool, RasterImageError> {
+        if !self.can_undo() {
+            return Ok(false);
+        }
+        let next_cursor = self.cursor - 1;
+        self.commands[next_cursor].undo(image)?;
+        self.cursor = next_cursor;
+        Ok(true)
+    }
+
+    pub fn redo(&mut self, image: &mut RasterImage) -> Result<bool, RasterImageError> {
+        if !self.can_redo() {
+            return Ok(false);
+        }
+        self.commands[self.cursor].redo(image)?;
+        self.cursor += 1;
+        Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn black_brush(diameter: u32) -> Brush {
+        Brush::new(diameter, Rgba8::rgba(0, 0, 0, 255)).expect("brush valid")
+    }
+
+    #[test]
+    fn menggambar_titik_dan_mencatat_perubahan() {
+        let mut image = RasterImage::new(8, 8, Rgba8::TRANSPARENT).expect("gambar valid");
+        let command = draw_stroke(&mut image, black_brush(1), [2.0, 3.0], [2.0, 3.0])
+            .expect("stroke valid");
+        assert_eq!(command.changed_pixel_count(), 1);
+        assert_eq!(image.pixel(2, 3), Ok(Rgba8::rgba(0, 0, 0, 255)));
+    }
+
+    #[test]
+    fn interpolasi_garis_tidak_meninggalkan_celah() {
+        let mut image = RasterImage::new(12, 3, Rgba8::TRANSPARENT).expect("gambar valid");
+        draw_stroke(&mut image, black_brush(1), [1.0, 1.0], [10.0, 1.0])
+            .expect("stroke valid");
+        for x in 1..=10 {
+            assert_eq!(image.pixel(x, 1).expect("koordinat valid").a, 255);
+        }
+    }
+
+    #[test]
+    fn undo_dan_redo_mengembalikan_piksel() {
+        let mut image = RasterImage::new(8, 8, Rgba8::TRANSPARENT).expect("gambar valid");
+        let mut history = UndoHistory::new(10);
+        let command = draw_stroke(&mut image, black_brush(3), [3.0, 3.0], [3.0, 3.0])
+            .expect("stroke valid");
+        history.push(command);
+        assert!(history.undo(&mut image).expect("undo berhasil"));
+        assert_eq!(image.pixel(3, 3), Ok(Rgba8::TRANSPARENT));
+        assert!(history.redo(&mut image).expect("redo berhasil"));
+        assert_eq!(image.pixel(3, 3), Ok(Rgba8::rgba(0, 0, 0, 255)));
+    }
+
+    #[test]
+    fn stroke_baru_menghapus_cabang_redo() {
+        let mut image = RasterImage::new(8, 8, Rgba8::TRANSPARENT).expect("gambar valid");
+        let mut history = UndoHistory::new(10);
+        let first = draw_stroke(&mut image, black_brush(1), [1.0, 1.0], [1.0, 1.0])
+            .expect("stroke valid");
+        history.push(first);
+        history.undo(&mut image).expect("undo berhasil");
+        let second = draw_stroke(&mut image, black_brush(1), [5.0, 5.0], [5.0, 5.0])
+            .expect("stroke valid");
+        history.push(second);
+        assert!(!history.can_redo());
+        assert!(history.can_undo());
+    }
+
+    #[test]
+    fn kapasitas_riwayat_dibatasi() {
+        let mut image = RasterImage::new(8, 8, Rgba8::TRANSPARENT).expect("gambar valid");
+        let mut history = UndoHistory::new(1);
+        for x in [1.0, 3.0] {
+            let command = draw_stroke(&mut image, black_brush(1), [x, 1.0], [x, 1.0])
+                .expect("stroke valid");
+            history.push(command);
+        }
+        assert_eq!(history.len(), 1);
+        history.undo(&mut image).expect("undo berhasil");
+        assert_eq!(image.pixel(3, 1), Ok(Rgba8::TRANSPARENT));
+        assert_eq!(image.pixel(1, 1), Ok(Rgba8::rgba(0, 0, 0, 255)));
+    }
+
+    #[test]
+    fn menolak_brush_dan_koordinat_tidak_valid() {
+        assert_eq!(
+            Brush::new(0, Rgba8::TRANSPARENT),
+            Err(BrushError::InvalidDiameter)
+        );
+        let mut image = RasterImage::new(4, 4, Rgba8::TRANSPARENT).expect("gambar valid");
+        assert_eq!(
+            draw_stroke(&mut image, black_brush(1), [f32::NAN, 0.0], [1.0, 1.0]),
+            Err(BrushError::InvalidCoordinates)
+        );
+    }
+}
