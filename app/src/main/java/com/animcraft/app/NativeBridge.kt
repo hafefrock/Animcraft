@@ -135,6 +135,83 @@ class NativeBridge(
      */
     external fun nativeDestroyGlesSurface(handle: Long)
 
+    /** Creates a native CPU raster document. Returns zero for invalid dimensions. */
+    external fun nativeCreateRasterDocument(
+        width: Int,
+        height: Int,
+        historyCapacity: Int
+    ): Long
+
+    /** Releases a native raster document handle. */
+    external fun nativeDestroyRasterDocument(handle: Long)
+
+    /** Adds a transparent layer and returns its opaque ID, or zero on failure. */
+    external fun nativeRasterAddLayer(handle: Long, name: String): Long
+
+    external fun nativeRasterRemoveLayer(handle: Long, layerId: Long): Boolean
+
+    /** Layer index zero is the bottom-most layer. */
+    external fun nativeRasterMoveLayer(
+        handle: Long,
+        layerId: Long,
+        targetIndex: Int
+    ): Boolean
+
+    external fun nativeRasterRenameLayer(
+        handle: Long,
+        layerId: Long,
+        name: String
+    ): Boolean
+
+    external fun nativeRasterSetLayerVisibility(
+        handle: Long,
+        layerId: Long,
+        visible: Boolean
+    ): Boolean
+
+    /** Opacity is in the inclusive range 0..255. */
+    external fun nativeRasterSetLayerOpacity(
+        handle: Long,
+        layerId: Long,
+        opacity: Int
+    ): Boolean
+
+    /**
+     * Draws an interpolated brush segment. RGBA channels are 0..255;
+     * when eraser is true, alpha is used as eraser strength.
+     */
+    external fun nativeRasterDrawStroke(
+        handle: Long,
+        layerId: Long,
+        diameter: Int,
+        red: Int,
+        green: Int,
+        blue: Int,
+        alpha: Int,
+        fromX: Float,
+        fromY: Float,
+        toX: Float,
+        toY: Float,
+        eraser: Boolean
+    ): Boolean
+
+    external fun nativeRasterUndo(handle: Long): Boolean
+
+    external fun nativeRasterRedo(handle: Long): Boolean
+
+    /**
+     * Composites the document and presents it through the GLES2 surface.
+     * Must run on the GLES2 surface owner/render thread.
+     */
+    external fun nativeRasterRender(
+        documentHandle: Long,
+        surfaceHandle: Long,
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float
+    ): Boolean
+
     fun ensureLibraryLoaded(): LoadResult {
         return try {
             loadLibraryAction()
@@ -223,7 +300,19 @@ class NativeBridge(
             "Java_com_animcraft_app_NativeBridge_nativeRenderBatch",
             "Java_com_animcraft_app_NativeBridge_nativeUploadTextureRgba8",
             "Java_com_animcraft_app_NativeBridge_nativeRenderTexture",
-            "Java_com_animcraft_app_NativeBridge_nativeDestroyGlesSurface"
+            "Java_com_animcraft_app_NativeBridge_nativeDestroyGlesSurface",
+            "Java_com_animcraft_app_NativeBridge_nativeCreateRasterDocument",
+            "Java_com_animcraft_app_NativeBridge_nativeDestroyRasterDocument",
+            "Java_com_animcraft_app_NativeBridge_nativeRasterAddLayer",
+            "Java_com_animcraft_app_NativeBridge_nativeRasterRemoveLayer",
+            "Java_com_animcraft_app_NativeBridge_nativeRasterMoveLayer",
+            "Java_com_animcraft_app_NativeBridge_nativeRasterRenameLayer",
+            "Java_com_animcraft_app_NativeBridge_nativeRasterSetLayerVisibility",
+            "Java_com_animcraft_app_NativeBridge_nativeRasterSetLayerOpacity",
+            "Java_com_animcraft_app_NativeBridge_nativeRasterDrawStroke",
+            "Java_com_animcraft_app_NativeBridge_nativeRasterUndo",
+            "Java_com_animcraft_app_NativeBridge_nativeRasterRedo",
+            "Java_com_animcraft_app_NativeBridge_nativeRasterRender"
         )
 
         private val cachedLoadResult: LoadResult by lazy {
