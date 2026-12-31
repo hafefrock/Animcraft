@@ -57,6 +57,8 @@ const GL_LINEAR: i32 = 0x2601;
 const GL_CLAMP_TO_EDGE: i32 = 0x812F;
 const GL_RGBA: u32 = 0x1908;
 const GL_UNSIGNED_BYTE: u32 = 0x1401;
+const GL_MAX_TEXTURE_SIZE: u32 = 0x0D33;
+const GL_NO_ERROR: u32 = 0;
 
 #[link(name = "android")]
 unsafe extern "C" {
@@ -159,6 +161,8 @@ unsafe extern "C" {
     fn glActiveTexture(texture: u32);
     fn glUniform1i(location: i32, value: i32);
     fn glDeleteTextures(count: i32, textures: *const u32);
+    fn glGetIntegerv(pname: u32, params: *mut i32);
+    fn glGetError() -> u32;
 }
 
 unsafe fn compile_shader(kind: u32, source: &str) -> Result<u32, ()> {
@@ -522,6 +526,14 @@ impl AndroidGlesSurface {
             return false;
         }
         unsafe {
+            let mut max_texture_size = 0;
+            glGetIntegerv(GL_MAX_TEXTURE_SIZE, &mut max_texture_size);
+            if max_texture_size <= 0 || width > max_texture_size || height > max_texture_size {
+                return false;
+            }
+            // Discard errors left by unrelated prior rendering calls so this
+            // result reports only failures from this texture upload operation.
+            while glGetError() != GL_NO_ERROR {}
             glBindTexture(GL_TEXTURE_2D, self.texture_id);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -539,9 +551,10 @@ impl AndroidGlesSurface {
                 texture.pixels().as_ptr().cast(),
             );
             glBindTexture(GL_TEXTURE_2D, 0);
+            let upload_succeeded = glGetError() == GL_NO_ERROR;
+            self.texture_uploaded = upload_succeeded;
+            upload_succeeded
         }
-        self.texture_uploaded = true;
-        true
     }
 
     fn present_texture(&mut self, x: f32, y: f32, width: f32, height: f32) -> bool {
