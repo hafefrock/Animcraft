@@ -5,6 +5,7 @@
 //! solid rectangle or a validated indexed DrawFrame2D batch.
 
 use animcraft_renderer::renderer2d::{Color, DrawFrame2D, Vertex2D};
+use animcraft_core::raster::{LayerStack, RasterImageError};
 use animcraft_renderer::TextureData;
 use jni::objects::{JByteArray, JFloatArray, JIntArray, JObject};
 use jni::sys::{jboolean, jfloat, jlong, JNI_FALSE, JNI_TRUE};
@@ -400,6 +401,12 @@ fn destroy_surface(handle: jlong) {
     drop(entry);
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RasterTextureUploadError {
+    Composite(RasterImageError),
+    TextureData(animcraft_renderer::TextureDataError),
+}
+
 struct AndroidGlesSurface {
     window: *mut c_void,
     display: EGLDisplay,
@@ -693,6 +700,26 @@ impl AndroidGlesSurface {
             self.texture_uploaded = upload_succeeded;
             upload_succeeded
         }
+    }
+
+    /// Composites the native raster layer stack and uploads the result to GLES2.
+    ///
+    /// The CPU composite and texture copy are both completed with explicit
+    /// allocation/error handling before the GL upload begins.
+    fn upload_layer_stack(
+        &mut self,
+        layers: &LayerStack,
+    ) -> Result<bool, RasterTextureUploadError> {
+        let image = layers
+            .try_composite()
+            .map_err(RasterTextureUploadError::Composite)?;
+        let texture = TextureData::try_from_rgba8_slice(
+            image.width(),
+            image.height(),
+            image.pixels(),
+        )
+        .map_err(RasterTextureUploadError::TextureData)?;
+        Ok(self.upload_texture_rgba8(&texture))
     }
 
     fn present_texture(&mut self, x: f32, y: f32, width: f32, height: f32) -> bool {
