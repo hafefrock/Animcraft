@@ -1,7 +1,10 @@
 //! Batas library native Android untuk Animcraft.
 //!
-//! Crate ini menyediakan library `cdylib` dan satu titik masuk JNI awal.
-//! Nama simbol JNI mengikuti kontrak paket Kotlin `com.animcraft.app`.
+//! Crate ini menyediakan library `cdylib` dan titik masuk JNI. Nama simbol
+//! JNI mengikuti kontrak paket Kotlin `com.animcraft.app`.
+
+#[cfg(target_os = "android")]
+mod android_gles;
 
 use jni::objects::JObject;
 use jni::sys::jint;
@@ -14,8 +17,6 @@ fn project_format_version() -> jint {
 
 /// Titik masuk JNI untuk
 /// `com.animcraft.app.NativeBridge.nativeProjectFormatVersion()`.
-///
-/// Parameter objek adalah receiver dari metode native instance Kotlin.
 #[allow(non_snake_case)]
 #[no_mangle]
 pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeProjectFormatVersion(
