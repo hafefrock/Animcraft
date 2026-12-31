@@ -7,7 +7,7 @@
 use jni::objects::JObject;
 use jni::sys::{jboolean, jfloat, jlong, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
-use std::ffi::c_void;
+use std::ffi::{c_void, CString};
 use std::ptr;
 
 type EGLDisplay = *mut c_void;
@@ -29,6 +29,12 @@ const EGL_OPENGL_ES2_BIT: EGLint = 0x0004;
 const EGL_CONTEXT_CLIENT_VERSION: EGLint = 0x3098;
 
 const GL_COLOR_BUFFER_BIT: u32 = 0x00004000;
+const GL_VERTEX_SHADER: u32 = 0x8B31;
+const GL_FRAGMENT_SHADER: u32 = 0x8B30;
+const GL_COMPILE_STATUS: u32 = 0x8B81;
+const GL_LINK_STATUS: u32 = 0x8B82;
+const GL_FLOAT: u32 = 0x1406;
+const GL_TRIANGLE_STRIP: u32 = 0x0005;
 
 #[link(name = "android")]
 unsafe extern "C" {
@@ -81,13 +87,70 @@ unsafe extern "C" {
     fn glViewport(x: i32, y: i32, width: i32, height: i32);
     fn glClearColor(red: f32, green: f32, blue: f32, alpha: f32);
     fn glClear(mask: u32);
+    fn glCreateShader(kind: u32) -> u32;
+    fn glShaderSource(shader: u32, count: i32, source: *const *const i8, lengths: *const i32);
+    fn glCompileShader(shader: u32);
+    fn glGetShaderiv(shader: u32, pname: u32, params: *mut i32);
+    fn glDeleteShader(shader: u32);
+    fn glCreateProgram() -> u32;
+    fn glAttachShader(program: u32, shader: u32);
+    fn glLinkProgram(program: u32);
+    fn glGetProgramiv(program: u32, pname: u32, params: *mut i32);
+    fn glDeleteProgram(program: u32);
+    fn glGetAttribLocation(program: u32, name: *const i8) -> i32;
+    fn glGetUniformLocation(program: u32, name: *const i8) -> i32;
+    fn glUseProgram(program: u32);
+    fn glEnableVertexAttribArray(index: u32);
+    fn glDisableVertexAttribArray(index: u32);
+    fn glVertexAttribPointer(index: u32, size: i32, kind: u32, normalized: u8, stride: i32, pointer: *const c_void);
+    fn glUniform4f(location: i32, x: f32, y: f32, z: f32, w: f32);
+    fn glDrawArrays(mode: u32, first: i32, count: i32);
 }
 
+unsafe fn compile_shader(kind: u32, source: &str) -> Result<u32, ()> {
+    let source = CString::new(source).map_err(|_| ())?;
+    let shader = glCreateShader(kind);
+    if shader == 0 { return Err(()); }
+    let pointer = source.as_ptr();
+    glShaderSource(shader, 1, &pointer, ptr::null());
+    glCompileShader(shader);
+    let mut status = 0;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &mut status);
+    if status == 0 { glDeleteShader(shader); return Err(()); }
+    Ok(shader)
+}
+
+unsafe fn create_solid_program() -> Result<(u32, u32, i32), ()> {
+    let vertex = compile_shader(GL_VERTEX_SHADER, "attribute vec2 a_position; void main() { gl_Position = vec4(a_position, 0.0, 1.0); }")?;
+    let fragment = match compile_shader(GL_FRAGMENT_SHADER, "precision mediump float; uniform vec4 u_color; void main() { gl_FragColor = u_color; }") {
+        Ok(shader) => shader,
+        Err(error) => { glDeleteShader(vertex); return Err(error); }
+    };
+    let program = glCreateProgram();
+    if program == 0 { glDeleteShader(vertex); glDeleteShader(fragment); return Err(()); }
+    glAttachShader(program, vertex);
+    glAttachShader(program, fragment);
+    glLinkProgram(program);
+    glDeleteShader(vertex);
+    glDeleteShader(fragment);
+    let mut status = 0;
+    glGetProgramiv(program, GL_LINK_STATUS, &mut status);
+    if status == 0 { glDeleteProgram(program); return Err(()); }
+    let attribute = CString::new("a_position").map_err(|_| ())?;
+    let uniform = CString::new("u_color").map_err(|_| ())?;
+    let position = glGetAttribLocation(program, attribute.as_ptr());
+    let color = glGetUniformLocation(program, uniform.as_ptr());
+    if position < 0 || color < 0 { glDeleteProgram(program); return Err(()); }
+    Ok((program, position as u32, color))
+}
 struct AndroidGlesSurface {
     window: *mut c_void,
     display: EGLDisplay,
     surface: EGLSurface,
     context: EGLContext,
+    program: u32,
+    position_attribute: u32,
+    color_uniform: i32,
 }
 
 impl AndroidGlesSurface {
@@ -165,12 +228,18 @@ impl AndroidGlesSurface {
             return Err(());
         }
 
-        Ok(Self {
-            window,
-            display,
-            surface,
-            context,
-        })
+        let (program, position_attribute, color_uniform) = match create_solid_program() {
+            Ok(values) => values,
+            Err(()) => {
+                eglMakeCurrent(display, ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
+                eglDestroySurface(display, surface);
+                eglDestroyContext(display, context);
+                eglTerminate(display);
+                ANativeWindow_release(window);
+                return Err(());
+            }
+        };
+        Ok(Self { window, display, surface, context, program, position_attribute, color_uniform })
     }
 
     fn present_clear(&mut self, red: f32, green: f32, blue: f32, alpha: f32) -> bool {
@@ -186,6 +255,30 @@ impl AndroidGlesSurface {
             glViewport(0, 0, width, height);
             glClearColor(red, green, blue, alpha);
             glClear(GL_COLOR_BUFFER_BIT);
+            eglSwapBuffers(self.display, self.surface) != 0
+        }
+    }
+
+    fn present_rect(&mut self, x: f32, y: f32, width: f32, height: f32, color: [f32; 4]) -> bool {
+        let sw = unsafe { ANativeWindow_getWidth(self.window) };
+        let sh = unsafe { ANativeWindow_getHeight(self.window) };
+        if sw <= 0 || sh <= 0 || width <= 0.0 || height <= 0.0 { return false; }
+        let left = x * 2.0 - 1.0;
+        let right = (x + width) * 2.0 - 1.0;
+        let top = 1.0 - y * 2.0;
+        let bottom = 1.0 - (y + height) * 2.0;
+        let vertices: [f32; 8] = [left, bottom, right, bottom, left, top, right, top];
+        unsafe {
+            if eglMakeCurrent(self.display, self.surface, self.surface, self.context) == 0 { return false; }
+            glViewport(0, 0, sw, sh);
+            glClearColor(0.0, 0.0, 0.0, 0.0);
+            glClear(GL_COLOR_BUFFER_BIT);
+            glUseProgram(self.program);
+            glUniform4f(self.color_uniform, color[0], color[1], color[2], color[3]);
+            glEnableVertexAttribArray(self.position_attribute);
+            glVertexAttribPointer(self.position_attribute, 2, GL_FLOAT, 0, 0, vertices.as_ptr().cast());
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+            glDisableVertexAttribArray(self.position_attribute);
             eglSwapBuffers(self.display, self.surface) != 0
         }
     }
@@ -262,4 +355,19 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeDestroyGlesSurf
             drop(Box::from_raw(handle as *mut AndroidGlesSurface));
         }
     }
+}
+
+/// Draw one solid rectangle using normalized top-left coordinates.
+#[no_mangle]
+pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRenderRect(
+    _env: JNIEnv<'_>, _this: JObject<'_>, handle: jlong,
+    x: jfloat, y: jfloat, width: jfloat, height: jfloat,
+    red: jfloat, green: jfloat, blue: jfloat, alpha: jfloat,
+) -> jboolean {
+    if handle == 0 { return JNI_FALSE; }
+    let values = [x, y, width, height, red, green, blue, alpha];
+    if values.iter().any(|value| !value.is_finite()) { return JNI_FALSE; }
+    let renderer = unsafe { &mut *(handle as *mut AndroidGlesSurface) };
+    let color = [red.clamp(0.0, 1.0), green.clamp(0.0, 1.0), blue.clamp(0.0, 1.0), alpha.clamp(0.0, 1.0)];
+    if renderer.present_rect(x, y, width, height, color) { JNI_TRUE } else { JNI_FALSE }
 }
