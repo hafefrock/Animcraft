@@ -16,18 +16,23 @@ pub enum ProjectHistoryError {
 }
 
 impl From<LayerStackError> for ProjectHistoryError {
-    fn from(error: LayerStackError) -> Self {\n        Self::Layer(error)\n    }
+    fn from(error: LayerStackError) -> Self {
+        Self::Layer(error)
+    }
 }
 
 impl From<RasterImageError> for ProjectHistoryError {
-    fn from(error: RasterImageError) -> Self {\n        Self::Image(error)\n    }
+    fn from(error: RasterImageError) -> Self {
+        Self::Image(error)
+    }
 }
 
 impl ProjectCommand {
     fn undo(&self, stack: &mut LayerStack) -> Result<(), ProjectHistoryError> {
         match self {
             Self::Stroke { layer_id, command } => {
-                let layer = stack\n                    .layer_mut(*layer_id)
+                let layer = stack
+                    .layer_mut(*layer_id)
                     .ok_or(ProjectHistoryError::Layer(LayerStackError::InvalidIndex))?;
                 command.undo(layer.image_mut())?;
             }
@@ -63,17 +68,31 @@ pub struct ProjectHistory {
 
 impl ProjectHistory {
     pub fn new(capacity: usize) -> Self {
-        Self {\n            commands: Vec::new(),\n            cursor: 0,\n            capacity,\n        }
+        Self {
+            commands: Vec::new(),
+            cursor: 0,
+            capacity,
+        }
     }
 
-    pub fn len(&self) -> usize {\n        self.commands.len()\n    }
-    pub fn is_empty(&self) -> bool {\n        self.commands.is_empty()\n    }
-    pub fn can_undo(&self) -> bool {\n        self.cursor > 0\n    }
-    pub fn can_redo(&self) -> bool {\n        self.cursor < self.commands.len()\n    }
+    pub fn len(&self) -> usize {
+        self.commands.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.commands.is_empty()
+    }
+    pub fn can_undo(&self) -> bool {
+        self.cursor > 0
+    }
+    pub fn can_redo(&self) -> bool {
+        self.cursor < self.commands.len()
+    }
 
     /// Catat operasi yang sudah diterapkan; operasi kosong tidak disimpan.
     pub fn push(&mut self, command: ProjectCommand) {
-        if command.is_empty() || self.capacity == 0 {\n            return;\n        }
+        if command.is_empty() || self.capacity == 0 {
+            return;
+        }
         self.commands.truncate(self.cursor);
         self.commands.push(command);
         self.cursor = self.commands.len();
@@ -85,7 +104,9 @@ impl ProjectHistory {
     }
 
     pub fn undo(&mut self, stack: &mut LayerStack) -> Result<bool, ProjectHistoryError> {
-        if !self.can_undo() {\n            return Ok(false);\n        }
+        if !self.can_undo() {
+            return Ok(false);
+        }
         let index = self.cursor - 1;
         self.commands[index].undo(stack)?;
         self.cursor = index;
@@ -93,7 +114,9 @@ impl ProjectHistory {
     }
 
     pub fn redo(&mut self, stack: &mut LayerStack) -> Result<bool, ProjectHistoryError> {
-        if !self.can_redo() {\n            return Ok(false);\n        }
+        if !self.can_redo() {
+            return Ok(false);
+        }
         self.commands[self.cursor].redo(stack)?;
         self.cursor += 1;
         Ok(true)
