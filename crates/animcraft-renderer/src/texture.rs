@@ -22,6 +22,7 @@ pub enum TextureDataError {
     ZeroDimension,
     SizeOverflow,
     DataLengthMismatch,
+    AllocationFailed,
 }
 
 /// Owned, tightly packed texture pixels.
@@ -41,6 +42,34 @@ impl TextureData {
     /// Creates an RGBA8 texture after validating dimensions and byte length.
     pub fn new_rgba8(width: u32, height: u32, pixels: Vec<u8>) -> Result<Self, TextureDataError> {
         Self::new(width, height, TextureFormat::Rgba8Unorm, pixels)
+    }
+
+    /// Copies a borrowed RGBA8 pixel buffer using fallible allocation.
+    ///
+    /// This is intended for renderer boundaries that receive pixels from a
+    /// composited document without first allocating an intermediate Vec.
+    pub fn try_from_rgba8_slice(
+        width: u32,
+        height: u32,
+        pixels: &[u8],
+    ) -> Result<Self, TextureDataError> {
+        if width == 0 || height == 0 {
+            return Err(TextureDataError::ZeroDimension);
+        }
+        let expected_len = usize::try_from(width)
+            .ok()
+            .and_then(|w| usize::try_from(height).ok().and_then(|h| w.checked_mul(h)))
+            .and_then(|pixel_count| pixel_count.checked_mul(TextureFormat::Rgba8Unorm.bytes_per_pixel()))
+            .ok_or(TextureDataError::SizeOverflow)?;
+        if pixels.len() != expected_len {
+            return Err(TextureDataError::DataLengthMismatch);
+        }
+        let mut owned = Vec::new();
+        owned
+            .try_reserve_exact(expected_len)
+            .map_err(|_| TextureDataError::AllocationFailed)?;
+        owned.extend_from_slice(pixels);
+        Self::new_rgba8(width, height, owned)
     }
 
     /// Creates tightly packed texture data in the selected pixel format.
@@ -109,6 +138,23 @@ mod tests {
         assert_eq!(texture.height(), 2);
         assert_eq!(texture.format(), TextureFormat::Rgba8Unorm);
         assert_eq!(texture.pixels(), pixels);
+    }
+
+    #[test]
+    fn menyalin_slice_rgba8_ke_texture_data() {
+        let pixels = [10, 20, 30, 40, 50, 60, 70, 80];
+        let texture = TextureData::try_from_rgba8_slice(2, 1, &pixels).expect("texture valid");
+        assert_eq!(texture.pixels(), pixels);
+        assert_eq!(texture.width(), 2);
+        assert_eq!(texture.height(), 1);
+    }
+
+    #[test]
+    fn menolak_slice_rgba8_dengan_panjang_salah() {
+        assert_eq!(
+            TextureData::try_from_rgba8_slice(2, 1, &[0; 7]),
+            Err(TextureDataError::DataLengthMismatch)
+        );
     }
 
     #[test]
