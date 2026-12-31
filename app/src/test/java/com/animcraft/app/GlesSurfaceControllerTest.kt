@@ -127,6 +127,18 @@ class GlesSurfaceControllerTest {
             return consumeRenderResult()
         }
 
+        override fun renderRaster(
+            documentHandle: Long,
+            surfaceHandle: Long,
+            x: Float,
+            y: Float,
+            width: Float,
+            height: Float
+        ): Boolean {
+            record("raster:$documentHandle:$surfaceHandle")
+            return consumeRenderResult()
+        }
+
         override fun destroySurface(handle: Long) {
             record("destroy:$handle")
         }
@@ -241,6 +253,24 @@ class GlesSurfaceControllerTest {
         // Tidak ada double-destroy setelah onSurfaceDestroyed.
         assertEquals(1, api.events.count { it == "destroy:2" })
         assertTrue(api.allCallsOnOwnerThread)
+    }
+
+    @Test
+    fun raster_document_dirender_pada_thread_pemilik_dan_dipertahankan_saat_resume() {
+        val executor = InlineOwnerExecutor()
+        val api = RecordingGlesApi(executor)
+        val controller = GlesSurfaceController(api, executor)
+
+        controller.onSurfaceAvailable(FakeSurface("s1"), 512, 512)
+        controller.requestRasterRender(77L)
+        assertTrue(api.events.contains("raster:77:1"))
+        assertEquals(RendererVisualTestMode.RASTER_DOCUMENT, controller.status.value.selectedMode)
+
+        controller.onPause()
+        controller.onResume()
+        assertTrue(api.events.contains("raster:77:2"))
+        assertTrue(api.allCallsOnOwnerThread)
+        controller.release()
     }
 
     @Test
