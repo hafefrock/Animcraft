@@ -1334,7 +1334,11 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRasterRemoveLay
         return JNI_FALSE;
     };
     with_raster_document(handle, |document| {
-        if document.remove_layer(id).is_ok() { JNI_TRUE } else { JNI_FALSE }
+        if document.remove_layer(id).is_ok() {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
     })
     .unwrap_or(JNI_FALSE)
 }
@@ -1355,7 +1359,11 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRasterMoveLayer
         return JNI_FALSE;
     }
     with_raster_document(handle, |document| {
-        if document.move_layer(id, target_index as usize).is_ok() { JNI_TRUE } else { JNI_FALSE }
+        if document.move_layer(id, target_index as usize).is_ok() {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
     })
     .unwrap_or(JNI_FALSE)
 }
@@ -1377,7 +1385,11 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRasterRenameLay
         Err(_) => return JNI_FALSE,
     };
     with_raster_document(handle, |document| {
-        if document.rename_layer(id, name).is_ok() { JNI_TRUE } else { JNI_FALSE }
+        if document.rename_layer(id, name).is_ok() {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
     })
     .unwrap_or(JNI_FALSE)
 }
@@ -1423,7 +1435,11 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRasterSetLayerO
         return JNI_FALSE;
     };
     with_raster_document(handle, |document| {
-        if document.set_layer_opacity(id, opacity).is_ok() { JNI_TRUE } else { JNI_FALSE }
+        if document.set_layer_opacity(id, opacity).is_ok() {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
     })
     .unwrap_or(JNI_FALSE)
 }
