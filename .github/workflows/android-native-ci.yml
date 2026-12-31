@@ -47,3 +47,11 @@ jobs:
         shell: bash
         run: |
           test -f "target/${{ matrix.target }}/release/libanimcraft_android.so"
+
+      - name: Upload native library artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: animcraft-native-${{ matrix.target }}
+          path: target/${{ matrix.target }}/release/libanimcraft_android.so
+          if-no-files-found: error
+          retention-days: 14
