@@ -13,7 +13,7 @@ JavaScript adalah bahasa scripting dan ekstensi resmi Animcraft untuk plugin, au
 ## Status pengerjaan
 
 - Tahap 0: selesai; integrasi JNI Rust telah dijalankan dan mengembalikan format proyek v1 pada perangkat Android.
-- Tahap 1: sedang berjalan. Kontrak GPU, geometri 2D, jalur GLES2, batch rendering, dan upload/sampling tekstur telah diimplementasikan pada sisi native; cross-build CI terbaru berhasil. Verifikasi visual pada perangkat Android dan penanganan lifecycle/context GPU masih wajib. Lihat `docs/stage-1-gpu-abstraction.md`.
+- Tahap 1: sedang berjalan. Kontrak GPU, geometri 2D, jalur GLES2, batch rendering, upload/sampling tekstur, validasi batas tekstur, dan pembersihan resource saat EGL context tidak dapat dibuat current telah diimplementasikan pada sisi native. Workflow publikasi native diserialisasi dan Rust CI, Android Native CI (ARM64/ARM32), serta Android APK Build berhasil pada commit `ad28b34`. Renderer JNI belum dihubungkan ke `NativeBridge.kt`; verifikasi visual dan lifecycle Surface/context pada perangkat Android masih wajib. Lihat `docs/stage-1-gpu-abstraction.md` dan `docs/android-native-bridge.md`.
 - Evaluasi library eksternal: evaluasi awal Skia, usvg/resvg, animasi SVG, dan FFmpeg dicatat di `docs/technology-evaluation-rendering-svg-media.md`.
 - JavaScript: arsitektur runtime, API ekstensi, dan kandidat engine dicatat di `docs/javascript-runtime-extension-architecture.md`. QuickJS-NG melalui rquickjs dan Boa masih kandidat prototype; belum ada engine atau dependency yang ditambahkan.
 - Tahap 2 dan seterusnya: belum dimulai.
