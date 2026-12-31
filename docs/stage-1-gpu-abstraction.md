@@ -39,8 +39,8 @@ Status: EGL/OpenGL ES 2.0, rectangle shader, indexed batch, upload tekstur RGBA8
 - Saat presenter dihancurkan, objek GL hanya dihapus jika context berhasil dibuat current. Jika context sudah tidak dapat dibuat current, EGL surface/context tetap dihancurkan dan referensi ANativeWindow dilepas; pelepasan context menjadi mekanisme pembersihan resource GL yang tersisa.
 - Pemulihan context loss secara in-place belum tersedia. Kontrak aman saat ini adalah menghentikan pemakaian handle lama, menghancurkan presenter, lalu membuat presenter baru dari Surface yang valid.
 - Layer compositing penuh dan adapter Vulkan belum tersedia.
-- Handle presenter harus dipakai secara serial pada satu thread render dan dihancurkan tepat satu kali. Jangan menggunakan handle setelah `nativeDestroyGlesSurface`.
-- Pause/resume atau pergantian Surface harus menghentikan render pada handle lama, menghancurkannya, lalu membuat handle baru saat Surface baru tersedia. Pemanggil Kotlin wajib menjamin urutan ini; kontrak JNI belum dihubungkan ke lifecycle Kotlin.
+- Handle presenter adalah ID opaque yang diperiksa oleh registry native, bukan pointer mentah. Handle tidak dikenal atau sudah dihancurkan ditolak. Handle terikat pada thread pembuat EGL; operasi pada thread lain ditolak. Semua operasi pada satu presenter harus diserialisasi dan destroy harus dijalankan pada thread pemilik. Jangan menggunakan handle setelah `nativeDestroyGlesSurface`.
+- Pause/resume atau pergantian Surface harus menghentikan render pada handle lama, menghancurkannya pada thread pemilik, lalu membuat handle baru saat Surface baru tersedia. Registry JNI menolak handle stale/double-destroy dan akses lintas-thread; pemanggil Kotlin tetap wajib menjamin urutan lifecycle ini.
 - JNI baru belum ditambahkan ke `NativeBridge.kt`; integrasi Kotlin untuk surface, batch, dan tekstur belum dilakukan.
 - Keberhasilan build tidak membuktikan frame tampil di perangkat; verifikasi perangkat tetap wajib.
 
