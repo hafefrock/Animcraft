@@ -5,8 +5,10 @@ import android.view.SurfaceView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,17 +29,18 @@ import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.Redo
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Undo
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -45,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +60,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.animcraft.app.NativeBridge
 import com.animcraft.app.render.AndroidGlesSurfaceHost
+
+private const val DOCUMENT_SIZE = 2048f
 
 private enum class EditorTool(val label: String) {
     BRUSH("Kuas"), ERASER("Penghapus"), SELECT("Seleksi"), HAND("Geser")
@@ -73,6 +79,9 @@ fun EditorScreen(onBack: () -> Unit) {
     var layerCount by remember { mutableStateOf(0) }
     var selectedTool by remember { mutableStateOf(EditorTool.BRUSH) }
     var message by remember { mutableStateOf("Menyiapkan kanvas…") }
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var panX by remember { mutableFloatStateOf(0f) }
+    var panY by remember { mutableFloatStateOf(0f) }
     val latestDocumentHandle by rememberUpdatedState(documentHandle)
 
     DisposableEffect(lifecycleOwner, host) {
@@ -101,7 +110,7 @@ fun EditorScreen(onBack: () -> Unit) {
             message = load.diagnosticMessage ?: "Library renderer tidak tersedia"
             return@LaunchedEffect
         }
-        val handle = runCatching { bridge.nativeCreateRasterDocument(512, 512, 96) }
+        val handle = runCatching { bridge.nativeCreateRasterDocument(2048, 2048, 128) }
             .getOrDefault(0L)
         if (handle <= 0L) {
             message = "Dokumen kanvas gagal dibuat"
@@ -118,7 +127,7 @@ fun EditorScreen(onBack: () -> Unit) {
         activeLayerId = layer
         layerCount = 1
         host.requestRasterRender(handle)
-        message = "Kanvas 512 × 512 siap digambar"
+        message = "Kanvas 2048 × 2048 siap digambar"
     }
 
     Column(
@@ -199,67 +208,111 @@ fun EditorScreen(onBack: () -> Unit) {
                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    AndroidView(
-                        factory = { context ->
-                            SurfaceView(context).apply {
-                                holder.setFormat(PixelFormat.RGBA_8888)
-                                holder.addCallback(host.surfaceCallback)
-                                surfaceViewRef = this
-                            }
-                        },
-                        onRelease = { view ->
-                            view.holder.removeCallback(host.surfaceCallback)
-                            if (surfaceViewRef === view) surfaceViewRef = null
-                        },
-                        modifier = Modifier.fillMaxSize().testTag("editor_gles_surface")
-                    )
-                    if (documentHandle > 0L && (selectedTool == EditorTool.BRUSH || selectedTool == EditorTool.ERASER)) {
+                    BoxWithConstraints(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val canvasSize = minOf(maxWidth, maxHeight)
                         Box(
-                            modifier = Modifier.fillMaxSize().pointerInput(documentHandle, activeLayerId, selectedTool) {
-                                var previousX = 0f
-                                var previousY = 0f
-                                var hasPrevious = false
-                                detectDragGestures(
-                                    onDragStart = { offset ->
-                                        previousX = offset.x
-                                        previousY = offset.y
-                                        hasPrevious = true
-                                        val x = (offset.x / size.width * 512f).coerceIn(0f, 511f)
-                                        val y = (offset.y / size.height * 512f).coerceIn(0f, 511f)
-                                        bridge.nativeRasterDrawStroke(documentHandle, activeLayerId, 8, 35, 105, 235, 255, x, y, x, y, selectedTool == EditorTool.ERASER)
-                                        host.requestRasterRender(documentHandle)
-                                    },
-                                    onDrag = { change, _ ->
-                                        val x = (change.position.x / size.width * 512f).coerceIn(0f, 511f)
-                                        val y = (change.position.y / size.height * 512f).coerceIn(0f, 511f)
-                                        val fromX = (previousX / size.width * 512f).coerceIn(0f, 511f)
-                                        val fromY = (previousY / size.height * 512f).coerceIn(0f, 511f)
-                                        if (hasPrevious) {
-                                            bridge.nativeRasterDrawStroke(documentHandle, activeLayerId, 8, 35, 105, 235, 255, fromX, fromY, x, y, selectedTool == EditorTool.ERASER)
-                                            host.requestRasterRender(documentHandle)
+                            modifier = Modifier.size(canvasSize)
+                                .graphicsLayer {
+                                    scaleX = zoom
+                                    scaleY = zoom
+                                    translationX = panX
+                                    translationY = panY
+                                }
+                                .testTag("editor_canvas_viewport")
+                                .then(
+                                    if (selectedTool == EditorTool.HAND) {
+                                        Modifier.pointerInput(selectedTool, zoom) {
+                                            detectTransformGestures { _, pan, gestureZoom, _ ->
+                                                zoom = (zoom * gestureZoom).coerceIn(0.25f, 5f)
+                                                panX += pan.x
+                                                panY += pan.y
+                                            }
                                         }
-                                        previousX = change.position.x
-                                        previousY = change.position.y
-                                        hasPrevious = true
-                                        change.consume()
-                                    },
-                                    onDragEnd = { hasPrevious = false },
-                                    onDragCancel = { hasPrevious = false }
+                                    } else Modifier
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AndroidView(
+                                factory = { context ->
+                                    SurfaceView(context).apply {
+                                        holder.setFormat(PixelFormat.RGBA_8888)
+                                        holder.addCallback(host.surfaceCallback)
+                                        surfaceViewRef = this
+                                    }
+                                },
+                                onRelease = { view ->
+                                    view.holder.removeCallback(host.surfaceCallback)
+                                    if (surfaceViewRef === view) surfaceViewRef = null
+                                },
+                                modifier = Modifier.fillMaxSize().testTag("editor_gles_surface")
+                            )
+                            if (documentHandle > 0L && (selectedTool == EditorTool.BRUSH || selectedTool == EditorTool.ERASER)) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize().pointerInput(documentHandle, activeLayerId, selectedTool) {
+                                        var previousX = 0f
+                                        var previousY = 0f
+                                        var hasPrevious = false
+                                        detectDragGestures(
+                                            onDragStart = { offset ->
+                                                previousX = offset.x
+                                                previousY = offset.y
+                                                hasPrevious = true
+                                                val x = (offset.x / size.width * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f)
+                                                val y = (offset.y / size.height * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f)
+                                                bridge.nativeRasterDrawStroke(documentHandle, activeLayerId, 12, 35, 105, 235, 255, x, y, x, y, selectedTool == EditorTool.ERASER)
+                                                host.requestRasterRender(documentHandle)
+                                            },
+                                            onDrag = { change, _ ->
+                                                val x = (change.position.x / size.width * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f)
+                                                val y = (change.position.y / size.height * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f)
+                                                val fromX = (previousX / size.width * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f)
+                                                val fromY = (previousY / size.height * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f)
+                                                if (hasPrevious) {
+                                                    bridge.nativeRasterDrawStroke(documentHandle, activeLayerId, 12, 35, 105, 235, 255, fromX, fromY, x, y, selectedTool == EditorTool.ERASER)
+                                                    host.requestRasterRender(documentHandle)
+                                                }
+                                                previousX = change.position.x
+                                                previousY = change.position.y
+                                                hasPrevious = true
+                                                change.consume()
+                                            },
+                                            onDragEnd = { hasPrevious = false },
+                                            onDragCancel = { hasPrevious = false }
+                                        )
+                                    }
                                 )
                             }
-                        )
-                    }
-                    if (documentHandle <= 0L) {
-                        Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text(
-                    text = if (rendererStatus.isPresenterReady) "Renderer GLES2 aktif · ${message}" else message,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = if (rendererStatus.isPresenterReady) "GLES2 aktif · ${message}" else message,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 2
+                    )
+                    Text("${(zoom * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+                    OutlinedButton(
+                        onClick = { zoom = (zoom / 1.25f).coerceAtLeast(0.25f) },
+                        enabled = zoom > 0.25f,
+                        modifier = Modifier.testTag("editor_zoom_out")
+                    ) { Text("−") }
+                    OutlinedButton(
+                        onClick = { zoom = (zoom * 1.25f).coerceAtMost(5f) },
+                        enabled = zoom < 5f,
+                        modifier = Modifier.testTag("editor_zoom_in")
+                    ) { Text("+") }
+                    OutlinedButton(
+                        onClick = { zoom = 1f; panX = 0f; panY = 0f },
+                        modifier = Modifier.testTag("editor_fit_canvas")
+                    ) { Text("Fit") }
+                }
             }
         }
 
