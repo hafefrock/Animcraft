@@ -63,7 +63,11 @@ impl RasterImage {
         if pixels.len() != expected {
             return Err(RasterImageError::BufferLengthMismatch);
         }
-        Ok(Self { width, height, pixels })
+        Ok(Self {
+            width,
+            height,
+            pixels,
+        })
     }
 
     fn expected_byte_len(width: u32, height: u32) -> Result<usize, RasterImageError> {
@@ -313,7 +317,6 @@ impl LayerStack {
     }
 }
 
-
 /// Satu operasi pada struktur atau properti layer yang dapat dibatalkan.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LayerCommand {
@@ -322,12 +325,34 @@ pub struct LayerCommand {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum LayerCommandKind {
-    Added { layer: RasterLayer, index: usize },
-    Removed { layer: RasterLayer, index: usize },
-    Moved { id: LayerId, from: usize, to: usize },
-    Renamed { id: LayerId, before: String, after: String },
-    Visibility { id: LayerId, before: bool, after: bool },
-    Opacity { id: LayerId, before: u8, after: u8 },
+    Added {
+        layer: RasterLayer,
+        index: usize,
+    },
+    Removed {
+        layer: RasterLayer,
+        index: usize,
+    },
+    Moved {
+        id: LayerId,
+        from: usize,
+        to: usize,
+    },
+    Renamed {
+        id: LayerId,
+        before: String,
+        after: String,
+    },
+    Visibility {
+        id: LayerId,
+        before: bool,
+        after: bool,
+    },
+    Opacity {
+        id: LayerId,
+        before: u8,
+        after: u8,
+    },
 }
 
 impl LayerCommand {
@@ -429,20 +454,31 @@ impl LayerCommand {
     pub fn undo(&self, stack: &mut LayerStack) -> Result<(), LayerStackError> {
         match &self.kind {
             LayerCommandKind::Added { layer, .. } => {
-                stack.remove_layer(layer.id).ok_or(LayerStackError::InvalidIndex)?;
+                stack
+                    .remove_layer(layer.id)
+                    .ok_or(LayerStackError::InvalidIndex)?;
             }
             LayerCommandKind::Removed { layer, index } => {
                 stack.layers.insert(*index, layer.clone());
             }
             LayerCommandKind::Moved { id, from, .. } => stack.move_layer(*id, *from)?,
             LayerCommandKind::Renamed { id, before, .. } => {
-                stack.layer_mut(*id).ok_or(LayerStackError::InvalidIndex)?.set_name(before.clone());
+                stack
+                    .layer_mut(*id)
+                    .ok_or(LayerStackError::InvalidIndex)?
+                    .set_name(before.clone());
             }
             LayerCommandKind::Visibility { id, before, .. } => {
-                stack.layer_mut(*id).ok_or(LayerStackError::InvalidIndex)?.set_visible(*before);
+                stack
+                    .layer_mut(*id)
+                    .ok_or(LayerStackError::InvalidIndex)?
+                    .set_visible(*before);
             }
             LayerCommandKind::Opacity { id, before, .. } => {
-                stack.layer_mut(*id).ok_or(LayerStackError::InvalidIndex)?.set_opacity(*before);
+                stack
+                    .layer_mut(*id)
+                    .ok_or(LayerStackError::InvalidIndex)?
+                    .set_opacity(*before);
             }
         }
         Ok(())
@@ -451,20 +487,31 @@ impl LayerCommand {
     pub fn redo(&self, stack: &mut LayerStack) -> Result<(), LayerStackError> {
         match &self.kind {
             LayerCommandKind::Added { layer, index } => {
-                stack.layers.insert((*index).min(stack.layers.len()), layer.clone());
+                stack
+                    .layers
+                    .insert((*index).min(stack.layers.len()), layer.clone());
             }
             LayerCommandKind::Removed { layer, .. } => {
                 stack.remove_layer(layer.id).ok_or(LayerStackError::InvalidIndex)?;
             }
             LayerCommandKind::Moved { id, to, .. } => stack.move_layer(*id, *to)?,
             LayerCommandKind::Renamed { id, after, .. } => {
-                stack.layer_mut(*id).ok_or(LayerStackError::InvalidIndex)?.set_name(after.clone());
+                stack
+                    .layer_mut(*id)
+                    .ok_or(LayerStackError::InvalidIndex)?
+                    .set_name(after.clone());
             }
             LayerCommandKind::Visibility { id, after, .. } => {
-                stack.layer_mut(*id).ok_or(LayerStackError::InvalidIndex)?.set_visible(*after);
+                stack
+                    .layer_mut(*id)
+                    .ok_or(LayerStackError::InvalidIndex)?
+                    .set_visible(*after);
             }
             LayerCommandKind::Opacity { id, after, .. } => {
-                stack.layer_mut(*id).ok_or(LayerStackError::InvalidIndex)?.set_opacity(*after);
+                stack
+                    .layer_mut(*id)
+                    .ok_or(LayerStackError::InvalidIndex)?
+                    .set_opacity(*after);
             }
         }
         Ok(())
@@ -700,7 +747,10 @@ mod tests {
             .layer_mut(overlay)
             .expect("overlay ada")
             .set_visible(false);
-        assert_eq!(stack.composite().pixel(0, 0), Ok(Rgba8::rgba(0, 0, 255, 255)));
+        assert_eq!(
+            stack.composite().pixel(0, 0),
+            Ok(Rgba8::rgba(0, 0, 255, 255))
+        );
     }
 
     #[test]
@@ -729,8 +779,8 @@ mod tests {
         let ink_id = stack.layers()[1].id();
         let rename = LayerCommand::rename(&mut stack, ink_id, "Line Art").expect("rename valid");
         history.push(rename);
-        let visibility = LayerCommand::set_visibility(&mut stack, ink_id, false)
-            .expect("visibility valid");
+        let visibility =
+            LayerCommand::set_visibility(&mut stack, ink_id, false).expect("visibility valid");
         history.push(visibility);
         let opacity = LayerCommand::set_opacity(&mut stack, ink_id, 128).expect("opacity valid");
         history.push(opacity);
@@ -756,5 +806,4 @@ mod tests {
         history.redo(&mut stack).expect("redo remove");
         assert!(stack.layer(ink_id).is_none());
     }
-
 }
