@@ -12,6 +12,11 @@ on:
 permissions:
   contents: write
 
+# Prevent overlapping runs from racing while publishing generated JNI libraries.
+concurrency:
+  group: android-native-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   android-native:
     name: Build Android native (${{ matrix.target }})
