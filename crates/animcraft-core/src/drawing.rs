@@ -127,14 +127,22 @@ fn stamp(
     original: &mut BTreeMap<(u32, u32), Rgba8>,
 ) -> Result<(), BrushError> {
     let radius = brush.diameter as f32 * 0.5;
-    let min_x = (center_x - radius - 0.5).floor().max(0.0) as u32;
-    let min_y = (center_y - radius - 0.5).floor().max(0.0) as u32;
-    let max_x = (center_x + radius - 0.5)
-        .ceil()
-        .min(image.width().saturating_sub(1) as f32) as u32;
-    let max_y = (center_y + radius - 0.5)
-        .ceil()
-        .min(image.height().saturating_sub(1) as f32) as u32;
+    let min_x_f = center_x - radius - 0.5;
+    let min_y_f = center_y - radius - 0.5;
+    let max_x_f = center_x + radius - 0.5;
+    let max_y_f = center_y + radius - 0.5;
+    let last_x = image.width().saturating_sub(1) as f32;
+    let last_y = image.height().saturating_sub(1) as f32;
+
+    // Reject stamps wholly outside the canvas before converting to unsigned coordinates.
+    if max_x_f < 0.0 || max_y_f < 0.0 || min_x_f > last_x || min_y_f > last_y {
+        return Ok(());
+    }
+
+    let min_x = min_x_f.floor().max(0.0) as u32;
+    let min_y = min_y_f.floor().max(0.0) as u32;
+    let max_x = max_x_f.ceil().min(last_x) as u32;
+    let max_y = max_y_f.ceil().min(last_y) as u32;
 
     if min_x > max_x || min_y > max_y {
         return Ok(());
@@ -309,6 +317,27 @@ mod tests {
         history.push(second);
         assert!(!history.can_redo());
         assert!(history.can_undo());
+    }
+
+    #[test]
+    fn stroke_di_luar_kanvas_tidak_mengubah_piksel_tepi() {
+        let mut image = RasterImage::new(4, 4, Rgba8::TRANSPARENT).expect("gambar valid");
+        let command = draw_stroke(&mut image, black_brush(1), [-10.0, 1.0], [-10.0, 2.0])
+            .expect("koordinat finite");
+        assert!(command.is_empty());
+        assert_eq!(image.pixel(0, 1), Ok(Rgba8::TRANSPARENT));
+    }
+
+    #[test]
+    fn alpha_brush_dikompositkan_source_over() {
+        let mut image = RasterImage::new(2, 2, Rgba8::rgba(0, 0, 255, 255))
+            .expect("gambar valid");
+        let brush = Brush::new(1, Rgba8::rgba(255, 0, 0, 128)).expect("brush valid");
+        draw_stroke(&mut image, brush, [0.0, 0.0], [0.0, 0.0]).expect("stroke valid");
+        let result = image.pixel(0, 0).expect("piksel valid");
+        assert!(result.r >= 127 && result.r <= 129);
+        assert_eq!(result.b, 127);
+        assert_eq!(result.a, 255);
     }
 
     #[test]
