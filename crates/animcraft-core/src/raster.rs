@@ -492,7 +492,9 @@ impl LayerCommand {
                     .insert((*index).min(stack.layers.len()), layer.clone());
             }
             LayerCommandKind::Removed { layer, .. } => {
-                stack.remove_layer(layer.id).ok_or(LayerStackError::InvalidIndex)?;
+                stack
+                    .remove_layer(layer.id)
+                    .ok_or(LayerStackError::InvalidIndex)?;
             }
             LayerCommandKind::Moved { id, to, .. } => stack.move_layer(*id, *to)?,
             LayerCommandKind::Renamed { id, after, .. } => {
