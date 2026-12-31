@@ -16,18 +16,18 @@ pub enum ProjectHistoryError {
 }
 
 impl From<LayerStackError> for ProjectHistoryError {
-    fn from(error: LayerStackError) -> Self { Self::Layer(error) }
+    fn from(error: LayerStackError) -> Self {\n        Self::Layer(error)\n    }
 }
 
 impl From<RasterImageError> for ProjectHistoryError {
-    fn from(error: RasterImageError) -> Self { Self::Image(error) }
+    fn from(error: RasterImageError) -> Self {\n        Self::Image(error)\n    }
 }
 
 impl ProjectCommand {
     fn undo(&self, stack: &mut LayerStack) -> Result<(), ProjectHistoryError> {
         match self {
             Self::Stroke { layer_id, command } => {
-                let layer = stack.layer_mut(*layer_id)
+                let layer = stack\n                    .layer_mut(*layer_id)
                     .ok_or(ProjectHistoryError::Layer(LayerStackError::InvalidIndex))?;
                 command.undo(layer.image_mut())?;
             }
@@ -63,17 +63,17 @@ pub struct ProjectHistory {
 
 impl ProjectHistory {
     pub fn new(capacity: usize) -> Self {
-        Self { commands: Vec::new(), cursor: 0, capacity }
+        Self {\n            commands: Vec::new(),\n            cursor: 0,\n            capacity,\n        }
     }
 
-    pub fn len(&self) -> usize { self.commands.len() }
-    pub fn is_empty(&self) -> bool { self.commands.is_empty() }
-    pub fn can_undo(&self) -> bool { self.cursor > 0 }
-    pub fn can_redo(&self) -> bool { self.cursor < self.commands.len() }
+    pub fn len(&self) -> usize {\n        self.commands.len()\n    }
+    pub fn is_empty(&self) -> bool {\n        self.commands.is_empty()\n    }
+    pub fn can_undo(&self) -> bool {\n        self.cursor > 0\n    }
+    pub fn can_redo(&self) -> bool {\n        self.cursor < self.commands.len()\n    }
 
     /// Catat operasi yang sudah diterapkan; operasi kosong tidak disimpan.
     pub fn push(&mut self, command: ProjectCommand) {
-        if command.is_empty() || self.capacity == 0 { return; }
+        if command.is_empty() || self.capacity == 0 {\n            return;\n        }
         self.commands.truncate(self.cursor);
         self.commands.push(command);
         self.cursor = self.commands.len();
@@ -85,7 +85,7 @@ impl ProjectHistory {
     }
 
     pub fn undo(&mut self, stack: &mut LayerStack) -> Result<bool, ProjectHistoryError> {
-        if !self.can_undo() { return Ok(false); }
+        if !self.can_undo() {\n            return Ok(false);\n        }
         let index = self.cursor - 1;
         self.commands[index].undo(stack)?;
         self.cursor = index;
@@ -93,7 +93,7 @@ impl ProjectHistory {
     }
 
     pub fn redo(&mut self, stack: &mut LayerStack) -> Result<bool, ProjectHistoryError> {
-        if !self.can_redo() { return Ok(false); }
+        if !self.can_redo() {\n            return Ok(false);\n        }
         self.commands[self.cursor].redo(stack)?;
         self.cursor += 1;
         Ok(true)
@@ -115,15 +115,26 @@ mod tests {
         history.push(ProjectCommand::Layer(add));
 
         let brush = Brush::new(1, Rgba8::rgba(255, 0, 0, 255)).expect("brush valid");
-        let stroke = draw_stroke(stack.layer_mut(id).expect("layer exists").image_mut(),
-            brush, [1.0, 1.0], [1.0, 1.0]).expect("stroke valid");
-        history.push(ProjectCommand::Stroke { layer_id: id, command: stroke });
+        let stroke = draw_stroke(
+            stack.layer_mut(id).expect("layer exists").image_mut(),
+            brush,
+            [1.0, 1.0],
+            [1.0, 1.0],
+        )
+        .expect("stroke valid");
+        history.push(ProjectCommand::Stroke {
+            layer_id: id,
+            command: stroke,
+        });
         let rename = LayerCommand::rename(&mut stack, id, "Line Art").expect("rename valid");
         history.push(ProjectCommand::Layer(rename));
 
         history.undo(&mut stack).expect("undo rename");
         history.undo(&mut stack).expect("undo stroke");
-        assert_eq!(stack.layer(id).expect("layer exists").image().pixel(1, 1), Ok(Rgba8::TRANSPARENT));
+        assert_eq!(
+            stack.layer(id).expect("layer exists").image().pixel(1, 1),
+            Ok(Rgba8::TRANSPARENT)
+        );
         history.undo(&mut stack).expect("undo add");
         assert!(stack.layer(id).is_none());
 
@@ -131,7 +142,10 @@ mod tests {
         history.redo(&mut stack).expect("redo stroke");
         history.redo(&mut stack).expect("redo rename");
         assert_eq!(stack.layer(id).expect("layer exists").name(), "Line Art");
-        assert_eq!(stack.layer(id).expect("layer exists").image().pixel(1, 1), Ok(Rgba8::rgba(255, 0, 0, 255)));
+        assert_eq!(
+            stack.layer(id).expect("layer exists").image().pixel(1, 1),
+            Ok(Rgba8::rgba(255, 0, 0, 255))
+        );
     }
 
     #[test]
