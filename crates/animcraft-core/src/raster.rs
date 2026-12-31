@@ -655,4 +655,52 @@ mod tests {
         let id = stack.add_layer("Layer").expect("id tersedia");
         assert_eq!(stack.move_layer(id, 1), Err(LayerStackError::InvalidIndex));
     }
+
+    #[test]
+    fn layer_history_undo_redo_add_remove_move_and_properties() {
+        let mut stack = LayerStack::new(2, 2).expect("stack valid");
+        let mut history = LayerHistory::new(16);
+
+        let background = LayerCommand::add(&mut stack, "Background").expect("add valid");
+        history.push(background);
+        let ink = LayerCommand::add(&mut stack, "Ink").expect("add valid");
+        history.push(ink);
+        assert_eq!(stack.layers().len(), 2);
+
+        history.undo(&mut stack).expect("undo add");
+        assert_eq!(stack.layers().len(), 1);
+        history.redo(&mut stack).expect("redo add");
+        assert_eq!(stack.layers().len(), 2);
+
+        let ink_id = stack.layers()[1].id();
+        let rename = LayerCommand::rename(&mut stack, ink_id, "Line Art").expect("rename valid");
+        history.push(rename);
+        let visibility = LayerCommand::set_visibility(&mut stack, ink_id, false)
+            .expect("visibility valid");
+        history.push(visibility);
+        let opacity = LayerCommand::set_opacity(&mut stack, ink_id, 128).expect("opacity valid");
+        history.push(opacity);
+
+        history.undo(&mut stack).expect("undo opacity");
+        assert_eq!(stack.layer(ink_id).expect("layer exists").opacity(), 255);
+        history.undo(&mut stack).expect("undo visibility");
+        assert!(stack.layer(ink_id).expect("layer exists").is_visible());
+        history.undo(&mut stack).expect("undo rename");
+        assert_eq!(stack.layer(ink_id).expect("layer exists").name(), "Ink");
+
+        let move_command = LayerCommand::move_to(&mut stack, ink_id, 0).expect("move valid");
+        history.push(move_command);
+        assert_eq!(stack.layers()[0].id(), ink_id);
+        history.undo(&mut stack).expect("undo move");
+        assert_eq!(stack.layers()[1].id(), ink_id);
+
+        let remove = LayerCommand::remove(&mut stack, ink_id).expect("remove valid");
+        history.push(remove);
+        assert!(stack.layer(ink_id).is_none());
+        history.undo(&mut stack).expect("undo remove");
+        assert!(stack.layer(ink_id).is_some());
+        history.redo(&mut stack).expect("redo remove");
+        assert!(stack.layer(ink_id).is_none());
+    }
+
 }
