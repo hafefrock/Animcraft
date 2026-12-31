@@ -431,7 +431,12 @@ impl AndroidGlesSurface {
             glClear(GL_COLOR_BUFFER_BIT);
             // Use straight-alpha source-over compositing for colored 2D vertices.
             glEnable(GL_BLEND);
-            glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            glBlendFuncSeparate(
+                GL_SRC_ALPHA,
+                GL_ONE_MINUS_SRC_ALPHA,
+                GL_ONE,
+                GL_ONE_MINUS_SRC_ALPHA,
+            );
             glUseProgram(self.batch_program);
             glBindBuffer(GL_ARRAY_BUFFER, self.vertex_buffer);
             glBufferData(
