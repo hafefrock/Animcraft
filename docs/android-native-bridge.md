@@ -1,23 +1,47 @@
 # Batas Native Android
 
-## Status: Tahap 0.2.1
+## Status: Tahap 0.2.2 — antarmuka JNI awal
 
 Crate `animcraft-android` adalah batas library native untuk aplikasi Android.
-Crate ini memiliki dua tipe keluaran:
+Crate ini menghasilkan `libanimcraft_android.so` melalui tipe keluaran
+`cdylib`, dan bergantung pada `animcraft-core` untuk logika lintas platform.
 
-- `cdylib`: menghasilkan shared native library yang dapat dimuat Android.
-- `rlib`: memungkinkan crate dipakai sebagai dependensi Rust saat pengembangan
-  dan pengujian workspace.
+## Kontrak Kotlin ↔ Rust
 
-Crate ini bergantung pada `animcraft-core`; logika proyek yang tidak bergantung
-pada platform tetap berada di core.
+Kontrak awal yang disediakan:
 
-## Yang belum termasuk
+- Paket Kotlin: `com.animcraft.app`
+- Kelas Kotlin: `NativeBridge`
+- Metode Kotlin: `external fun nativeProjectFormatVersion(): Int`
+- Nama library: `animcraft_android`
+- Simbol JNI: `Java_com_animcraft_app_NativeBridge_nativeProjectFormatVersion`
+- Nilai balik: versi format proyek sebagai integer JNI (`jint`).
 
-- Binding atau ekspor JNI: dikerjakan pada tahap 0.2.2.
-- Target ABI Android dan konfigurasi NDK: dikerjakan pada tahap 0.3.
-- Pemanggilan dari Kotlin dan validasi perangkat Android: dilakukan setelah
-  kerangka aplikasi Android tersedia.
+Contoh Kotlin yang cocok dengan simbol JNI tersebut:
+
+```kotlin
+package com.animcraft.app
+
+class NativeBridge {
+    companion object {
+        init {
+            System.loadLibrary("animcraft_android")
+        }
+    }
+
+    external fun nativeProjectFormatVersion(): Int
+}
+```
+
+Jika package atau nama kelas diubah di proyek Kotlin, simbol JNI juga harus
+disesuaikan. Untuk tahap ini, pertahankan kontrak di atas agar kedua sisi cocok.
+
+## Batasan tahap ini
+
+- Binding hanya menyediakan pemeriksaan versi format proyek.
+- Belum ada konfigurasi target Android/NDK; itu bagian tahap 0.3.
+- Belum ada pemanggilan dari aplikasi Kotlin atau verifikasi perangkat.
+- Build host dan unit test tidak membuktikan library sudah berjalan di Android.
 
 ## Pemeriksaan lokal
 
@@ -28,6 +52,3 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --all-targets
 ```
-
-Keberhasilan pemeriksaan host tidak membuktikan library sudah dapat dijalankan
-pada perangkat Android. Validasi lintas target tetap wajib pada tahap 0.3.

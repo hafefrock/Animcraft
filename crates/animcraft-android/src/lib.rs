@@ -1,15 +1,27 @@
 //! Batas library native Android untuk Animcraft.
 //!
-//! Crate ini dikompilasi sebagai `cdylib` agar dapat menghasilkan library
-//! native yang dapat dimuat oleh Android. Antarmuka JNI akan ditambahkan pada
-//! subtahap 0.2.2; konfigurasi target Android/NDK berada pada subtahap 0.3.
+//! Crate ini menyediakan library `cdylib` dan satu titik masuk JNI awal.
+//! Nama simbol JNI mengikuti kontrak paket Kotlin `com.animcraft.app`.
+
+use jni::objects::JObject;
+use jni::sys::jint;
+use jni::JNIEnv;
 
 /// Mengembalikan versi format proyek yang didukung oleh core Animcraft.
+fn project_format_version() -> jint {
+    animcraft_core::PROJECT_FORMAT_VERSION as jint
+}
+
+/// Titik masuk JNI untuk
+/// `com.animcraft.app.NativeBridge.nativeProjectFormatVersion()`.
 ///
-/// Fungsi ini menjadi pemeriksaan dependensi sederhana antara bridge Android
-/// dan crate core. Fungsi JNI publik belum diekspos pada subtahap ini.
-pub fn project_format_version() -> u32 {
-    animcraft_core::PROJECT_FORMAT_VERSION
+/// Parameter objek adalah receiver dari metode native instance Kotlin.
+#[no_mangle]
+pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeProjectFormatVersion(
+    _env: JNIEnv<'_>,
+    _this: JObject<'_>,
+) -> jint {
+    project_format_version()
 }
 
 #[cfg(test)]
@@ -17,7 +29,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn bridge_menggunakan_versi_format_dari_core() {
+    fn bridge_mengembalikan_versi_format_dari_core() {
         assert_eq!(project_format_version(), 1);
     }
 }
