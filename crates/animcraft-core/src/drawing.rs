@@ -153,10 +153,11 @@ fn stamp(
     original: &mut BTreeMap<(u32, u32), Rgba8>,
 ) -> Result<(), BrushError> {
     let radius = brush.diameter as f32 * 0.5;
-    let min_x_f = center_x - radius - 0.5;
-    let min_y_f = center_y - radius - 0.5;
-    let max_x_f = center_x + radius - 0.5;
-    let max_y_f = center_y + radius - 0.5;
+    // Koordinat stroke menggunakan pusat piksel integer, sama seperti API pixel().
+    let min_x_f = center_x - radius;
+    let min_y_f = center_y - radius;
+    let max_x_f = center_x + radius;
+    let max_y_f = center_y + radius;
     let last_x = image.width().saturating_sub(1) as f32;
     let last_y = image.height().saturating_sub(1) as f32;
 
@@ -177,8 +178,8 @@ fn stamp(
     let radius_squared = radius * radius;
     for y in min_y..=max_y {
         for x in min_x..=max_x {
-            let offset_x = x as f32 + 0.5 - center_x;
-            let offset_y = y as f32 + 0.5 - center_y;
+            let offset_x = x as f32 - center_x;
+            let offset_y = y as f32 - center_y;
             if offset_x * offset_x + offset_y * offset_y > radius_squared {
                 continue;
             }
