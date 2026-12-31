@@ -1,6 +1,6 @@
 # Batas Native Android
 
-## Status: Tahap 0.3 — konfigurasi target Android
+## Status: Tahap 1 — native renderer tersedia, integrasi Kotlin dan verifikasi perangkat tertunda
 
 Crate `animcraft-android` adalah batas library native untuk aplikasi Android.
 Crate ini menghasilkan `libanimcraft_android.so` melalui tipe keluaran
@@ -76,12 +76,44 @@ class NativeBridge {
 Jika package atau nama kelas diubah di proyek Kotlin, simbol JNI juga harus
 disesuaikan. Untuk tahap ini, pertahankan kontrak di atas agar kedua sisi cocok.
 
+## JNI renderer dan lifecycle Surface
+
+Kelas JNI `com.animcraft.app.NativeBridge` juga menyediakan simbol native
+berikut untuk presenter GLES2:
+
+- `nativeCreateGlesSurface(surface): Long` — membuat presenter dari Android `Surface`; nilai 0 berarti gagal.
+- `nativeRenderClearFrame(handle, r, g, b, a): Boolean` — membersihkan dan menyajikan frame.
+- `nativeRenderRect(handle, x, y, width, height, r, g, b, a): Boolean` — menggambar rectangle pada koordinat ternormalisasi dengan origin kiri atas.
+- `nativeRenderBatch(handle, vertices, indices): Boolean` — menggambar indexed batch; tiap vertex berisi enam float `x, y, r, g, b, a`, posisi dalam NDC.
+- `nativeUploadTextureRgba8(handle, width, height, pixels): Boolean` — mengunggah RGBA8 tightly packed.
+- `nativeRenderTexture(handle, x, y, width, height): Boolean` — menggambar tekstur terakhir yang diunggah.
+- `nativeDestroyGlesSurface(handle)` — menghancurkan presenter dan resource EGL/ANativeWindow.
+
+Handle adalah ID opaque yang diverifikasi melalui registry native, bukan pointer.
+Handle tidak valid, sudah dihancurkan, atau dipakai dari thread selain thread
+pembuat akan ditolak. Seluruh operasi untuk satu presenter harus diserialisasi
+pada thread render yang sama. Pemanggilan destroy dari thread yang salah tidak
+menghancurkan presenter; pemanggil wajib menjadwalkan destroy pada thread
+pemilik. Pemanggil juga harus menghentikan render sebelum destroy dan tidak
+memakai handle sesudahnya.
+
+Saat Surface dihancurkan, pause yang melepas Surface, atau Surface dibuat ulang:
+1. Hentikan dan antrekan semua pekerjaan render pada thread pemilik.
+2. Panggil `nativeDestroyGlesSurface` tepat satu kali pada thread tersebut.
+3. Buang handle lama di sisi Kotlin.
+4. Buat presenter baru hanya setelah menerima Surface valid yang baru.
+
+Pemulihan EGL context secara in-place belum didukung.
+
 ## Batasan dan validasi
 
-- Binding hanya menyediakan pemeriksaan versi format proyek.
-- Workflow CI menguji cross-compilation dan keberadaan file `.so`, bukan
-  pemasangan atau pemanggilan JNI renderer di perangkat Android.
-- Verifikasi pemanggilan Kotlin ↔ Rust pada perangkat/emulator masih diperlukan.
+- `nativeProjectFormatVersion()` tetap menjadi pemeriksaan versi format proyek.
+- JNI renderer sudah tersedia pada sisi Rust, tetapi deklarasi dan lifecycle-nya
+  belum dihubungkan ke `NativeBridge.kt`.
+- Workflow CI menguji cross-compilation ARM64/ARM32 dan build APK; hal ini tidak
+  membuktikan pemanggilan JNI renderer atau tampilan frame di perangkat.
+- Verifikasi Kotlin ↔ Rust, visual rendering, pause/resume, Surface recreation,
+  dan context-loss recovery (destroy lalu create) masih diperlukan.
 - Build host dan unit test tidak membuktikan library sudah berjalan di Android.
 
 ## Pemeriksaan host
