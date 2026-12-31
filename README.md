@@ -3,21 +3,23 @@
 Studio animasi **2D-first** untuk Android, dengan mesin inti Rust dan kerangka aplikasi Android Kotlin/Jetpack Compose.
 
 ## Arsitektur
+
 - Mesin inti: Rust (`crates/animcraft-core`).
 - Renderer dan kontrak GPU: Rust (`crates/animcraft-renderer`).
 - Batas library native Android: Rust `cdylib` (`crates/animcraft-android` → `libanimcraft_android.so`).
 - Aplikasi Android dan integrasi platform: Kotlin + Jetpack Compose (`app/`, namespace `com.animcraft.app`).
 - Target ABI native: `arm64-v8a` (`aarch64-linux-android`) dan `armeabi-v7a` (`armv7-linux-androideabi`).
 - Fokus utama: produksi animasi 2D; 3D digunakan sebagai latar, objek, kamera, dan lingkungan pendukung.
+- SVG direncanakan sebagai aset yang dapat diedit dan dianimasikan melalui timeline Animcraft, bukan hanya dirasterisasi.
 
 ## Status Saat Ini
-**Tahap 0 selesai setelah validasi JNI langsung pada perangkat Android. Tahap 1 sedang berjalan — subtahap 1.1 (kontrak GPU dan geometri 2D backend-neutral).**
 
-- `animcraft-renderer` mendefinisikan kontrak GPU untuk Vulkan/OpenGL ES dan konfigurasi surface.
-- Renderer 2D awal menghasilkan draw-list quad berindeks dari rectangle pixel-space.
-- Backend GPU Android, koneksi native surface, shader, dan presentasi frame belum diimplementasikan. Lihat [catatan Tahap 1](docs/stage-1-gpu-abstraction.md).
+**Tahap 0 selesai. Tahap 1 masih berjalan.** Jalur GLES2 native untuk rectangle, indexed batch, upload RGBA8, dan sampling tekstur sudah ada di repository. CI Rust, Android Native (ARM64/ARM32), dan Android APK Build pada commit `9a08da5` berhasil. Verifikasi visual pada perangkat Android, lifecycle/context GPU, dan integrasi Kotlin untuk jalur render/tekstur tetap belum selesai.
+
+Renderer Skia sedang dievaluasi sebagai kandidat, belum ditambahkan sebagai dependency dan belum menggantikan GLES2. Evaluasi awal SVG animation, usvg/resvg, Skottie, dan FFmpeg tersedia di [evaluasi teknologi](docs/technology-evaluation-rendering-svg-media.md).
 
 ## Pengembangan & Pengujian
+
 Ikuti tahapan pada [ROADMAP.md](ROADMAP.md) secara berurutan. Jangan menandai tahap selesai sebelum kriteria otomatis dan verifikasi perangkat yang relevan terpenuhi.
 
 ```sh
@@ -30,4 +32,4 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --all-targets
 ```
 
-Dokumentasi detail kontrak JNI tersedia di [docs/android-native-bridge.md](docs/android-native-bridge.md).
+Dokumentasi detail kontrak JNI tersedia di [docs/android-native-bridge.md](docs/android-native-bridge.md). Catatan implementasi GPU tersedia di [docs/stage-1-gpu-abstraction.md](docs/stage-1-gpu-abstraction.md).
