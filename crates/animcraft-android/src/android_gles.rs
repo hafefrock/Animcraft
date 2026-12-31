@@ -44,11 +44,7 @@ unsafe extern "C" {
 #[link(name = "EGL")]
 unsafe extern "C" {
     fn eglGetDisplay(display_id: *mut c_void) -> EGLDisplay;
-    fn eglInitialize(
-        display: EGLDisplay,
-        major: *mut EGLint,
-        minor: *mut EGLint,
-    ) -> EGLBoolean;
+    fn eglInitialize(display: EGLDisplay, major: *mut EGLint, minor: *mut EGLint) -> EGLBoolean;
     fn eglChooseConfig(
         display: EGLDisplay,
         attributes: *const EGLint,
