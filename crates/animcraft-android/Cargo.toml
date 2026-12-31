@@ -1,0 +1,14 @@
+[package]
+name = "animcraft-android"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+license = "Apache-2.0"
+description = "Android native library boundary for Animcraft"
+
+[lib]
+name = "animcraft_android"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+animcraft-core = { path = "../animcraft-core" }
