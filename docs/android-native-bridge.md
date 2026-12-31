@@ -105,6 +105,19 @@ Saat Surface dihancurkan, pause yang melepas Surface, atau Surface dibuat ulang:
 
 Pemulihan EGL context secara in-place belum didukung.
 
+## JNI dokumen raster (Tahap 2)
+
+NativeBridge menyediakan kontrak dokumen raster berikut:
+
+- nativeCreateRasterDocument(width, height, historyCapacity): Long dan nativeDestroyRasterDocument(handle).
+- nativeRasterAddLayer(handle, name): Long, nativeRasterRemoveLayer, nativeRasterMoveLayer, nativeRasterRenameLayer, nativeRasterSetLayerVisibility, dan nativeRasterSetLayerOpacity.
+- nativeRasterDrawStroke menerima ID layer, diameter brush, kanal RGBA 0–255, dua titik ruang piksel, dan flag eraser. Stroke diinterpolasi di native core.
+- nativeRasterUndo(handle) dan nativeRasterRedo(handle) berbagi satu riwayat global untuk stroke dan operasi layer.
+- nativeRasterRender(documentHandle, surfaceHandle, x, y, width, height) mengompositkan layer di Rust, mengunggah texture RGBA8, lalu menyajikannya melalui GLES2.
+
+Handle dokumen memiliki registry terpisah dari handle presenter. Handle positif adalah ID opaque monotonik, bukan pointer. Registry menserialisasi akses CPU ke satu dokumen. Handle layer adalah ID opaque dalam ruang satu dokumen dan harus diperlakukan sebagai nilai yang tidak dapat ditebak atau diubah oleh UI. Handle dokumen wajib dihancurkan saat tidak lagi digunakan.
+
+Operasi dokumen raster tidak membutuhkan EGL dan dapat dipanggil dari thread aplikasi yang sesuai; rendering tetap harus dijalankan pada thread pemilik presenter GLES2 yang sama dengan operasi Surface lainnya. Jangan memanggil nativeRasterRender dari thread UI jika presenter dimiliki render thread. nativeRasterRender mengembalikan false bila handle tidak valid, operasi compositing/upload gagal, atau Surface tidak dapat disajikan.
 ## Batasan dan validasi
 
 - `nativeProjectFormatVersion()` tetap menjadi pemeriksaan versi format proyek.
