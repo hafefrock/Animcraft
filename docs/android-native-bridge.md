@@ -80,7 +80,7 @@ disesuaikan. Untuk tahap ini, pertahankan kontrak di atas agar kedua sisi cocok.
 
 - Binding hanya menyediakan pemeriksaan versi format proyek.
 - Workflow CI menguji cross-compilation dan keberadaan file `.so`, bukan
-  pemasangan atau pemanggilan JNI di perangkat Android.
+  pemasangan atau pemanggilan JNI renderer di perangkat Android.
 - Verifikasi pemanggilan Kotlin ↔ Rust pada perangkat/emulator masih diperlukan.
 - Build host dan unit test tidak membuktikan library sudah berjalan di Android.
 
