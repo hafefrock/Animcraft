@@ -10,6 +10,8 @@ Implementasi fondasi core dimulai. API ini masih berupa model data Rust dan belu
 - Urutan kanal: R, G, B, A.
 - Urutan baris: atas ke bawah.
 - Dimensi nol, overflow ukuran, buffer yang panjangnya tidak cocok, dan koordinat di luar gambar ditolak.
+- Alokasi buffer gambar menggunakan reservasi fallible; kegagalan alokasi dikembalikan sebagai `RasterImageError::AllocationFailed`, bukan sengaja dipaksa panic.
+- Penambahan layer meneruskan kegagalan alokasi sebagai `LayerStackError::ImageAllocationFailed`.
 
 ## Sistem layer
 
