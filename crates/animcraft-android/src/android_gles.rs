@@ -338,18 +338,15 @@ fn surface_registry() -> &'static Mutex<HashMap<jlong, SurfaceEntry>> {
 fn register_surface(renderer: AndroidGlesSurface) -> jlong {
     // Never wrap the counter: reusing an old ID could make a stale Java handle
     // refer to a different renderer after enough create/destroy cycles.
-    let id = match NEXT_SURFACE_HANDLE.fetch_update(
-        Ordering::Relaxed,
-        Ordering::Relaxed,
-        |current| {
+    let id =
+        match NEXT_SURFACE_HANDLE.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
             (current > 0 && current <= jlong::MAX as u64)
                 .then(|| current.checked_add(1))
                 .flatten()
-        },
-    ) {
-        Ok(id) => id,
-        Err(_) => return 0,
-    };
+        }) {
+            Ok(id) => id,
+            Err(_) => return 0,
+        };
     let handle = id as jlong;
     let entry = SurfaceEntry {
         owner: thread::current().id(),
