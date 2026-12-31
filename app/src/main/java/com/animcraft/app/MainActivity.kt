@@ -20,9 +20,11 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AltRoute
+import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.outlined.AltRoute
+import androidx.compose.material.icons.outlined.Brush
 import androidx.compose.material.icons.outlined.Animation
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material3.Icon
@@ -53,6 +55,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.animcraft.app.ui.AnimcraftViewModel
 import com.animcraft.app.ui.StudioTab
 import com.animcraft.app.ui.screens.BridgeScreen
+import com.animcraft.app.ui.screens.EditorScreen
 import com.animcraft.app.ui.screens.ProjectScreen
 import com.animcraft.app.ui.screens.RoadmapScreen
 import com.animcraft.app.ui.theme.AnimcraftTheme
@@ -67,6 +70,13 @@ private data class NavDestination(
 )
 
 private val studioDestinations = listOf(
+    NavDestination(
+        tab = StudioTab.EDITOR,
+        labelRes = R.string.nav_editor,
+        selectedIcon = Icons.Filled.Brush,
+        unselectedIcon = Icons.Outlined.Brush,
+        testTag = "nav_editor_tab"
+    ),
     NavDestination(
         tab = StudioTab.PROYEK,
         labelRes = R.string.nav_project,
@@ -113,7 +123,11 @@ private fun AnimcraftApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    BackHandler(enabled = uiState.selectedTab != StudioTab.PROYEK && uiState.selectedStage == null) {
+    BackHandler(enabled = uiState.selectedTab == StudioTab.EDITOR) {
+        viewModel.selectTab(StudioTab.PROYEK)
+    }
+
+    BackHandler(enabled = uiState.selectedTab != StudioTab.EDITOR && uiState.selectedTab != StudioTab.PROYEK && uiState.selectedStage == null) {
         viewModel.selectTab(StudioTab.PROYEK)
     }
 
@@ -214,6 +228,8 @@ private fun AnimcraftApp(
                             .widthIn(max = 840.dp)
                     ) { tab ->
                         when (tab) {
+                            StudioTab.EDITOR -> EditorScreen(onBack = { viewModel.selectTab(StudioTab.PROYEK) })
+
                             StudioTab.PROYEK -> ProjectScreen(
                                 uiState = uiState,
                                 onNameChanged = viewModel::onNameChanged,
