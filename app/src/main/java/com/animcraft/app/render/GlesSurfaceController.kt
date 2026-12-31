@@ -182,6 +182,42 @@ class GlesSurfaceController<S : Any>(
         }
     }
 
+    /** Render a CPU raster document on the GLES2 owner thread. */
+    fun requestRasterRender(documentHandle: Long) {
+        executor.post {
+            if (isReleased) return@post
+            assertOwnerThread()
+            if (documentHandle <= 0L || activeHandle == 0L || isPaused) {
+                emitStatus(
+                    lastFrameSucceeded = false,
+                    statusMessage = "Dokumen raster atau presenter belum siap",
+                    lastError = "Pastikan dokumen dibuat dan Surface GLES2 aktif"
+                )
+                return@post
+            }
+            try {
+                val ok = api.renderRaster(documentHandle, activeHandle, 0f, 0f, 1f, 1f)
+                emitStatus(
+                    lastFrameSucceeded = ok,
+                    statusMessage = if (ok) "Dokumen raster berhasil dikirim ke GLES2" else "Render dokumen raster gagal",
+                    lastError = if (ok) null else "nativeRasterRender mengembalikan false"
+                )
+            } catch (error: UnsatisfiedLinkError) {
+                emitStatus(
+                    lastFrameSucceeded = false,
+                    statusMessage = "Simbol JNI raster render tidak tersedia",
+                    lastError = formatError("UnsatisfiedLinkError", error)
+                )
+            } catch (error: Exception) {
+                emitStatus(
+                    lastFrameSucceeded = false,
+                    statusMessage = "Pemanggilan render raster gagal",
+                    lastError = formatError(error::class.java.simpleName, error)
+                )
+            }
+        }
+    }
+
     fun recreatePresenter() {
         executor.post {
             if (isReleased) return@post
