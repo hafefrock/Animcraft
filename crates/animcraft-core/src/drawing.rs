@@ -9,6 +9,7 @@ use crate::raster::{RasterImage, RasterImageError, Rgba8};
 pub struct Brush {
     diameter: u32,
     color: Rgba8,
+    eraser: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,7 +25,7 @@ impl Brush {
         if !(1..=512).contains(&diameter) {
             return Err(BrushError::InvalidDiameter);
         }
-        Ok(Self { diameter, color })
+        Ok(Self { diameter, color, eraser: false })
     }
 
     pub const fn diameter(self) -> u32 {
@@ -33,6 +34,22 @@ impl Brush {
 
     pub const fn color(self) -> Rgba8 {
         self.color
+    }
+
+    /// Membuat penghapus dengan kekuatan penuh.
+    pub fn eraser(diameter: u32) -> Result<Self, BrushError> {
+        Self::eraser_with_strength(diameter, 255)
+    }
+
+    /// Membuat penghapus dengan kekuatan 0–255.
+    pub fn eraser_with_strength(diameter: u32, strength: u8) -> Result<Self, BrushError> {
+        let mut brush = Self::new(diameter, Rgba8::rgba(0, 0, 0, strength))?;
+        brush.eraser = true;
+        Ok(brush)
+    }
+
+    pub const fn is_eraser(self) -> bool {
+        self.eraser
     }
 }
 
@@ -161,13 +178,27 @@ fn stamp(
                 .pixel(x, y)
                 .expect("rentang stamp sudah dibatasi ukuran gambar");
             original.entry((x, y)).or_insert(before);
-            let after = source_over(brush.color, before);
+            let after = if brush.eraser {
+                erase_destination(before, brush.color.a)
+            } else {
+                source_over(brush.color, before)
+            };
             image
                 .set_pixel(x, y, after)
                 .expect("rentang stamp sudah dibatasi ukuran gambar");
         }
     }
     Ok(())
+}
+
+/// Mengurangi alpha tujuan tanpa mengubah warna yang masih tersisa.
+fn erase_destination(destination: Rgba8, strength: u8) -> Rgba8 {
+    let alpha = (u16::from(destination.a) * u16::from(255 - strength) + 127) / 255;
+    if alpha == 0 {
+        Rgba8::TRANSPARENT
+    } else {
+        Rgba8::rgba(destination.r, destination.g, destination.b, alpha as u8)
+    }
 }
 
 /// Komposit source-over untuk kanal RGBA8 non-premultiplied.
@@ -338,6 +369,34 @@ mod tests {
         assert!(result.r >= 127 && result.r <= 129);
         assert_eq!(result.b, 127);
         assert_eq!(result.a, 255);
+    }
+
+    #[test]
+    fn eraser_mengurangi_alpha_dan_dapat_di_undo_redo() {
+        let mut image = RasterImage::new(5, 5, Rgba8::rgba(20, 80, 160, 255))
+            .expect("gambar valid");
+        let eraser = Brush::eraser(1).expect("eraser valid");
+        assert!(eraser.is_eraser());
+        let mut history = UndoHistory::new(4);
+        let command = draw_stroke(&mut image, eraser, [2.0, 2.0], [2.0, 2.0])
+            .expect("stroke valid");
+        history.push(command);
+        assert_eq!(image.pixel(2, 2), Ok(Rgba8::TRANSPARENT));
+        history.undo(&mut image).expect("undo berhasil");
+        assert_eq!(image.pixel(2, 2), Ok(Rgba8::rgba(20, 80, 160, 255)));
+        history.redo(&mut image).expect("redo berhasil");
+        assert_eq!(image.pixel(2, 2), Ok(Rgba8::TRANSPARENT));
+    }
+
+    #[test]
+    fn eraser_dengan_kekuatan_parsial_mempertahankan_warna() {
+        let mut image = RasterImage::new(1, 1, Rgba8::rgba(100, 50, 25, 255))
+            .expect("gambar valid");
+        let eraser = Brush::eraser_with_strength(1, 128).expect("eraser valid");
+        draw_stroke(&mut image, eraser, [0.0, 0.0], [0.0, 0.0])
+            .expect("stroke valid");
+        let pixel = image.pixel(0, 0).expect("piksel valid");
+        assert_eq!(pixel, Rgba8::rgba(100, 50, 25, 127));
     }
 
     #[test]
