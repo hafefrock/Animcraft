@@ -53,6 +53,9 @@ class AndroidNativeGlesApi(
         height: Float
     ): Boolean = bridge.nativeRenderTexture(handle, x, y, width, height)
 
+    override fun renderRaster(documentHandle: Long, surfaceHandle: Long, x: Float, y: Float, width: Float, height: Float): Boolean =
+        bridge.nativeRasterRender(documentHandle, surfaceHandle, x, y, width, height)
+
     override fun destroySurface(handle: Long) {
         bridge.nativeDestroyGlesSurface(handle)
     }
@@ -137,6 +140,8 @@ class AndroidGlesSurfaceHost(
     fun selectMode(mode: RendererVisualTestMode) = controller.selectMode(mode)
 
     fun requestRender() = controller.requestRender()
+
+    fun requestRasterRender(documentHandle: Long) = controller.requestRasterRender(documentHandle)
 
     fun recreatePresenter() = controller.recreatePresenter()
 
