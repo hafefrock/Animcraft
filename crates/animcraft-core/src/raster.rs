@@ -51,14 +51,14 @@ impl RasterImage {
             pixel.copy_from_slice(&[fill.r, fill.g, fill.b, fill.a]);
         }
 
-        Ok(Self { width, height, pixels })
+        Ok(Self {
+            width,
+            height,
+            pixels,
+        })
     }
 
-    pub fn from_rgba8(
-        width: u32,
-        height: u32,
-        pixels: Vec<u8>,
-    ) -> Result<Self, RasterImageError> {
+    pub fn from_rgba8(width: u32, height: u32, pixels: Vec<u8>) -> Result<Self, RasterImageError> {
         let expected = Self::expected_byte_len(width, height)?;
         if pixels.len() != expected {
             return Err(RasterImageError::BufferLengthMismatch);
@@ -103,15 +103,9 @@ impl RasterImage {
         ))
     }
 
-    pub fn set_pixel(
-        &mut self,
-        x: u32,
-        y: u32,
-        color: Rgba8,
-    ) -> Result<(), RasterImageError> {
+    pub fn set_pixel(&mut self, x: u32, y: u32, color: Rgba8) -> Result<(), RasterImageError> {
         let offset = self.pixel_offset(x, y)?;
-        self.pixels[offset..offset + 4]
-            .copy_from_slice(&[color.r, color.g, color.b, color.a]);
+        self.pixels[offset..offset + 4].copy_from_slice(&[color.r, color.g, color.b, color.a]);
         Ok(())
     }
 
@@ -235,10 +229,7 @@ impl LayerStack {
         self.layers.iter_mut().find(|layer| layer.id == id)
     }
 
-    pub fn add_layer(
-        &mut self,
-        name: impl Into<String>,
-    ) -> Result<LayerId, LayerStackError> {
+    pub fn add_layer(&mut self, name: impl Into<String>) -> Result<LayerId, LayerStackError> {
         let id = LayerId(self.next_id);
         self.next_id = self
             .next_id
@@ -262,11 +253,7 @@ impl LayerStack {
         Some(self.layers.remove(index))
     }
 
-    pub fn move_layer(
-        &mut self,
-        id: LayerId,
-        target_index: usize,
-    ) -> Result<(), LayerStackError> {
+    pub fn move_layer(&mut self, id: LayerId, target_index: usize) -> Result<(), LayerStackError> {
         if target_index >= self.layers.len() {
             return Err(LayerStackError::InvalidIndex);
         }
@@ -305,15 +292,17 @@ impl LayerStack {
                 if source_pixel.a == 0 {
                     continue;
                 }
-                source_pixel.a = ((u16::from(source_pixel.a)
-                    * u16::from(layer.opacity)
-                    + 127) / 255) as u8;
+                source_pixel.a =
+                    ((u16::from(source_pixel.a) * u16::from(layer.opacity) + 127) / 255) as u8;
                 if source_pixel.a == 0 {
                     continue;
                 }
 
                 let destination_pixel = Rgba8::rgba(
-                    destination[0], destination[1], destination[2], destination[3],
+                    destination[0],
+                    destination[1],
+                    destination[2],
+                    destination[3],
                 );
                 let blended = source_over(source_pixel, destination_pixel);
                 destination.copy_from_slice(&[blended.r, blended.g, blended.b, blended.a]);
@@ -328,8 +317,7 @@ fn source_over(source: Rgba8, destination: Rgba8) -> Rgba8 {
     let source_alpha = u32::from(source.a);
     let destination_alpha = u32::from(destination.a);
     let inverse_source_alpha = 255 - source_alpha;
-    let output_alpha =
-        source_alpha + (destination_alpha * inverse_source_alpha + 127) / 255;
+    let output_alpha = source_alpha + (destination_alpha * inverse_source_alpha + 127) / 255;
 
     if output_alpha == 0 {
         return Rgba8::TRANSPARENT;
@@ -448,7 +436,10 @@ mod tests {
             .set_pixel(0, 0, Rgba8::rgba(255, 0, 0, 255))
             .expect("koordinat valid");
 
-        assert_eq!(stack.composite().pixel(0, 0), Ok(Rgba8::rgba(255, 0, 0, 255)));
+        assert_eq!(
+            stack.composite().pixel(0, 0),
+            Ok(Rgba8::rgba(255, 0, 0, 255))
+        );
     }
 
     #[test]
@@ -468,13 +459,22 @@ mod tests {
             .expect("koordinat valid");
         top.set_opacity(0);
 
-        assert_eq!(stack.composite().pixel(0, 0), Ok(Rgba8::rgba(0, 0, 255, 255)));
-        stack.layer_mut(overlay).expect("overlay ada").set_opacity(128);
+        assert_eq!(
+            stack.composite().pixel(0, 0),
+            Ok(Rgba8::rgba(0, 0, 255, 255))
+        );
+        stack
+            .layer_mut(overlay)
+            .expect("overlay ada")
+            .set_opacity(128);
         let blended = stack.composite().pixel(0, 0).expect("piksel valid");
         assert!(blended.r >= 127 && blended.r <= 128);
         assert_eq!(blended.b, 127);
 
-        stack.layer_mut(overlay).expect("overlay ada").set_visible(false);
+        stack
+            .layer_mut(overlay)
+            .expect("overlay ada")
+            .set_visible(false);
         assert_eq!(stack.composite().pixel(0, 0), Ok(Rgba8::rgba(0, 0, 255, 255)));
     }
 
@@ -482,9 +482,6 @@ mod tests {
     fn menolak_indeks_layer_yang_tidak_valid() {
         let mut stack = LayerStack::new(4, 4).expect("stack valid");
         let id = stack.add_layer("Layer").expect("id tersedia");
-        assert_eq!(
-            stack.move_layer(id, 1),
-            Err(LayerStackError::InvalidIndex)
-        );
+        assert_eq!(stack.move_layer(id, 1), Err(LayerStackError::InvalidIndex));
     }
 }
