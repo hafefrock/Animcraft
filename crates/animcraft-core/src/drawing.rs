@@ -25,7 +25,11 @@ impl Brush {
         if !(1..=512).contains(&diameter) {
             return Err(BrushError::InvalidDiameter);
         }
-        Ok(Self { diameter, color, eraser: false })
+        Ok(Self {
+            diameter,
+            color,
+            eraser: false,
+        })
     }
 
     pub const fn diameter(self) -> u32 {
@@ -129,7 +133,12 @@ pub fn draw_stroke(
             .pixel(x, y)
             .expect("piksel perubahan berasal dari koordinat valid");
         if before != after {
-            changes.push(PixelChange { x, y, before, after });
+            changes.push(PixelChange {
+                x,
+                y,
+                before,
+                after,
+            });
         }
     }
 
@@ -212,8 +221,7 @@ fn source_over(source: Rgba8, destination: Rgba8) -> Rgba8 {
     }
 
     let blend_channel = |src: u8, dst: u8| -> u8 {
-        let numerator = u32::from(src) * sa * 255
-            + u32::from(dst) * da * inverse_sa;
+        let numerator = u32::from(src) * sa * 255 + u32::from(dst) * da * inverse_sa;
         ((numerator + out_a * 127) / (out_a * 255)).min(255) as u8
     };
 
@@ -306,8 +314,8 @@ mod tests {
     #[test]
     fn menggambar_titik_dan_mencatat_perubahan() {
         let mut image = RasterImage::new(8, 8, Rgba8::TRANSPARENT).expect("gambar valid");
-        let command = draw_stroke(&mut image, black_brush(1), [2.0, 3.0], [2.0, 3.0])
-            .expect("stroke valid");
+        let command =
+            draw_stroke(&mut image, black_brush(1), [2.0, 3.0], [2.0, 3.0]).expect("stroke valid");
         assert_eq!(command.changed_pixel_count(), 1);
         assert_eq!(image.pixel(2, 3), Ok(Rgba8::rgba(0, 0, 0, 255)));
     }
@@ -315,8 +323,7 @@ mod tests {
     #[test]
     fn interpolasi_garis_tidak_meninggalkan_celah() {
         let mut image = RasterImage::new(12, 3, Rgba8::TRANSPARENT).expect("gambar valid");
-        draw_stroke(&mut image, black_brush(1), [1.0, 1.0], [10.0, 1.0])
-            .expect("stroke valid");
+        draw_stroke(&mut image, black_brush(1), [1.0, 1.0], [10.0, 1.0]).expect("stroke valid");
         for x in 1..=10 {
             assert_eq!(image.pixel(x, 1).expect("koordinat valid").a, 255);
         }
@@ -326,8 +333,8 @@ mod tests {
     fn undo_dan_redo_mengembalikan_piksel() {
         let mut image = RasterImage::new(8, 8, Rgba8::TRANSPARENT).expect("gambar valid");
         let mut history = UndoHistory::new(10);
-        let command = draw_stroke(&mut image, black_brush(3), [3.0, 3.0], [3.0, 3.0])
-            .expect("stroke valid");
+        let command =
+            draw_stroke(&mut image, black_brush(3), [3.0, 3.0], [3.0, 3.0]).expect("stroke valid");
         history.push(command);
         assert!(history.undo(&mut image).expect("undo berhasil"));
         assert_eq!(image.pixel(3, 3), Ok(Rgba8::TRANSPARENT));
@@ -339,12 +346,12 @@ mod tests {
     fn stroke_baru_menghapus_cabang_redo() {
         let mut image = RasterImage::new(8, 8, Rgba8::TRANSPARENT).expect("gambar valid");
         let mut history = UndoHistory::new(10);
-        let first = draw_stroke(&mut image, black_brush(1), [1.0, 1.0], [1.0, 1.0])
-            .expect("stroke valid");
+        let first =
+            draw_stroke(&mut image, black_brush(1), [1.0, 1.0], [1.0, 1.0]).expect("stroke valid");
         history.push(first);
         history.undo(&mut image).expect("undo berhasil");
-        let second = draw_stroke(&mut image, black_brush(1), [5.0, 5.0], [5.0, 5.0])
-            .expect("stroke valid");
+        let second =
+            draw_stroke(&mut image, black_brush(1), [5.0, 5.0], [5.0, 5.0]).expect("stroke valid");
         history.push(second);
         assert!(!history.can_redo());
         assert!(history.can_undo());
@@ -361,8 +368,7 @@ mod tests {
 
     #[test]
     fn alpha_brush_dikompositkan_source_over() {
-        let mut image = RasterImage::new(2, 2, Rgba8::rgba(0, 0, 255, 255))
-            .expect("gambar valid");
+        let mut image = RasterImage::new(2, 2, Rgba8::rgba(0, 0, 255, 255)).expect("gambar valid");
         let brush = Brush::new(1, Rgba8::rgba(255, 0, 0, 128)).expect("brush valid");
         draw_stroke(&mut image, brush, [0.0, 0.0], [0.0, 0.0]).expect("stroke valid");
         let result = image.pixel(0, 0).expect("piksel valid");
@@ -373,13 +379,13 @@ mod tests {
 
     #[test]
     fn eraser_mengurangi_alpha_dan_dapat_di_undo_redo() {
-        let mut image = RasterImage::new(5, 5, Rgba8::rgba(20, 80, 160, 255))
-            .expect("gambar valid");
+        let mut image =
+            RasterImage::new(5, 5, Rgba8::rgba(20, 80, 160, 255)).expect("gambar valid");
         let eraser = Brush::eraser(1).expect("eraser valid");
         assert!(eraser.is_eraser());
         let mut history = UndoHistory::new(4);
-        let command = draw_stroke(&mut image, eraser, [2.0, 2.0], [2.0, 2.0])
-            .expect("stroke valid");
+        let command =
+            draw_stroke(&mut image, eraser, [2.0, 2.0], [2.0, 2.0]).expect("stroke valid");
         history.push(command);
         assert_eq!(image.pixel(2, 2), Ok(Rgba8::TRANSPARENT));
         history.undo(&mut image).expect("undo berhasil");
@@ -390,11 +396,10 @@ mod tests {
 
     #[test]
     fn eraser_dengan_kekuatan_parsial_mempertahankan_warna() {
-        let mut image = RasterImage::new(1, 1, Rgba8::rgba(100, 50, 25, 255))
-            .expect("gambar valid");
+        let mut image =
+            RasterImage::new(1, 1, Rgba8::rgba(100, 50, 25, 255)).expect("gambar valid");
         let eraser = Brush::eraser_with_strength(1, 128).expect("eraser valid");
-        draw_stroke(&mut image, eraser, [0.0, 0.0], [0.0, 0.0])
-            .expect("stroke valid");
+        draw_stroke(&mut image, eraser, [0.0, 0.0], [0.0, 0.0]).expect("stroke valid");
         let pixel = image.pixel(0, 0).expect("piksel valid");
         assert_eq!(pixel, Rgba8::rgba(100, 50, 25, 127));
     }
@@ -404,8 +409,8 @@ mod tests {
         let mut image = RasterImage::new(8, 8, Rgba8::TRANSPARENT).expect("gambar valid");
         let mut history = UndoHistory::new(1);
         for x in [1.0, 3.0] {
-            let command = draw_stroke(&mut image, black_brush(1), [x, 1.0], [x, 1.0])
-                .expect("stroke valid");
+            let command =
+                draw_stroke(&mut image, black_brush(1), [x, 1.0], [x, 1.0]).expect("stroke valid");
             history.push(command);
         }
         assert_eq!(history.len(), 1);
