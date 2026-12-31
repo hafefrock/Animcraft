@@ -32,7 +32,10 @@ const GL_COLOR_BUFFER_BIT: u32 = 0x00004000;
 
 #[link(name = "android")]
 unsafe extern "C" {
-    fn ANativeWindow_fromSurface(env: *mut jni::sys::JNIEnv, surface: jni::sys::jobject) -> *mut c_void;
+    fn ANativeWindow_fromSurface(
+        env: *mut jni::sys::JNIEnv,
+        surface: jni::sys::jobject,
+    ) -> *mut c_void;
     fn ANativeWindow_release(window: *mut c_void);
     fn ANativeWindow_getWidth(window: *mut c_void) -> i32;
     fn ANativeWindow_getHeight(window: *mut c_void) -> i32;
@@ -41,11 +44,36 @@ unsafe extern "C" {
 #[link(name = "EGL")]
 unsafe extern "C" {
     fn eglGetDisplay(display_id: *mut c_void) -> EGLDisplay;
-    fn eglInitialize(display: EGLDisplay, major: *mut EGLint, minor: *mut EGLint) -> EGLBoolean;
-    fn eglChooseConfig(display: EGLDisplay, attributes: *const EGLint, configs: *mut EGLConfig, config_size: EGLint, count: *mut EGLint) -> EGLBoolean;
-    fn eglCreateWindowSurface(display: EGLDisplay, config: EGLConfig, window: *mut c_void, attributes: *const EGLint) -> EGLSurface;
-    fn eglCreateContext(display: EGLDisplay, config: EGLConfig, share: EGLContext, attributes: *const EGLint) -> EGLContext;
-    fn eglMakeCurrent(display: EGLDisplay, draw: EGLSurface, read: EGLSurface, context: EGLContext) -> EGLBoolean;
+    fn eglInitialize(
+        display: EGLDisplay,
+        major: *mut EGLint,
+        minor: *mut EGLint,
+    ) -> EGLBoolean;
+    fn eglChooseConfig(
+        display: EGLDisplay,
+        attributes: *const EGLint,
+        configs: *mut EGLConfig,
+        config_size: EGLint,
+        count: *mut EGLint,
+    ) -> EGLBoolean;
+    fn eglCreateWindowSurface(
+        display: EGLDisplay,
+        config: EGLConfig,
+        window: *mut c_void,
+        attributes: *const EGLint,
+    ) -> EGLSurface;
+    fn eglCreateContext(
+        display: EGLDisplay,
+        config: EGLConfig,
+        share: EGLContext,
+        attributes: *const EGLint,
+    ) -> EGLContext;
+    fn eglMakeCurrent(
+        display: EGLDisplay,
+        draw: EGLSurface,
+        read: EGLSurface,
+        context: EGLContext,
+    ) -> EGLBoolean;
     fn eglSwapBuffers(display: EGLDisplay, surface: EGLSurface) -> EGLBoolean;
     fn eglDestroySurface(display: EGLDisplay, surface: EGLSurface) -> EGLBoolean;
     fn eglDestroyContext(display: EGLDisplay, context: EGLContext) -> EGLBoolean;
@@ -87,17 +115,31 @@ impl AndroidGlesSurface {
         }
 
         let config_attributes = [
-            EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
-            EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
-            EGL_RED_SIZE, 8,
-            EGL_GREEN_SIZE, 8,
-            EGL_BLUE_SIZE, 8,
-            EGL_ALPHA_SIZE, 8,
+            EGL_SURFACE_TYPE,
+            EGL_WINDOW_BIT,
+            EGL_RENDERABLE_TYPE,
+            EGL_OPENGL_ES2_BIT,
+            EGL_RED_SIZE,
+            8,
+            EGL_GREEN_SIZE,
+            8,
+            EGL_BLUE_SIZE,
+            8,
+            EGL_ALPHA_SIZE,
+            8,
             EGL_NONE,
         ];
         let mut config = ptr::null_mut();
         let mut config_count = 0;
-        if eglChooseConfig(display, config_attributes.as_ptr(), &mut config, 1, &mut config_count) == 0 || config_count < 1 {
+        if eglChooseConfig(
+            display,
+            config_attributes.as_ptr(),
+            &mut config,
+            1,
+            &mut config_count,
+        ) == 0
+            || config_count < 1
+        {
             eglTerminate(display);
             ANativeWindow_release(window);
             return Err(());
@@ -111,7 +153,12 @@ impl AndroidGlesSurface {
         }
 
         let context_attributes = [EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE];
-        let context = eglCreateContext(display, config, ptr::null_mut(), context_attributes.as_ptr());
+        let context = eglCreateContext(
+            display,
+            config,
+            ptr::null_mut(),
+            context_attributes.as_ptr(),
+        );
         if context.is_null() || eglMakeCurrent(display, surface, surface, context) == 0 {
             if !context.is_null() {
                 eglDestroyContext(display, context);
@@ -122,7 +169,12 @@ impl AndroidGlesSurface {
             return Err(());
         }
 
-        Ok(Self { window, display, surface, context })
+        Ok(Self {
+            window,
+            display,
+            surface,
+            context,
+        })
     }
 
     fn present_clear(&mut self, red: f32, green: f32, blue: f32, alpha: f32) -> bool {
@@ -146,7 +198,12 @@ impl AndroidGlesSurface {
 impl Drop for AndroidGlesSurface {
     fn drop(&mut self) {
         unsafe {
-            eglMakeCurrent(self.display, ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
+            eglMakeCurrent(
+                self.display,
+                ptr::null_mut(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+            );
             eglDestroySurface(self.display, self.surface);
             eglDestroyContext(self.display, self.context);
             eglTerminate(self.display);
