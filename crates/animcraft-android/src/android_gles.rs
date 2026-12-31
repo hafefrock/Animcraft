@@ -1222,7 +1222,6 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRenderRect(
     .unwrap_or(JNI_FALSE)
 }
 
-
 static NEXT_RASTER_DOCUMENT_HANDLE: AtomicU64 = AtomicU64::new(1);
 static RASTER_DOCUMENTS: OnceLock<Mutex<HashMap<jlong, RasterDocument>>> = OnceLock::new();
 
@@ -1315,7 +1314,10 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRasterAddLayer(
         Err(_) => return 0,
     };
     with_raster_document(handle, |document| {
-        document.add_layer(name).map(|id| id.get() as jlong).unwrap_or(0)
+        document
+            .add_layer(name)
+            .map(|id| id.get() as jlong)
+            .unwrap_or(0)
     })
     .unwrap_or(0)
 }
@@ -1393,7 +1395,14 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRasterSetLayerV
         return JNI_FALSE;
     };
     with_raster_document(handle, |document| {
-        if document.set_layer_visibility(id, visible != JNI_FALSE).is_ok() { JNI_TRUE } else { JNI_FALSE }
+        if document
+            .set_layer_visibility(id, visible != JNI_FALSE)
+            .is_ok()
+        {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
     })
     .unwrap_or(JNI_FALSE)
 }
@@ -1458,7 +1467,10 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRasterDrawStrok
         return JNI_FALSE;
     };
     with_raster_document(handle, |document| {
-        if document.draw_stroke(id, brush, [from_x, from_y], [to_x, to_y]).is_ok() {
+        if document
+            .draw_stroke(id, brush, [from_x, from_y], [to_x, to_y])
+            .is_ok()
+        {
             JNI_TRUE
         } else {
             JNI_FALSE
@@ -1475,7 +1487,11 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRasterUndo(
     handle: jlong,
 ) -> jboolean {
     with_raster_document(handle, |document| {
-        if document.undo().unwrap_or(false) { JNI_TRUE } else { JNI_FALSE }
+        if document.undo().unwrap_or(false) {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
     })
     .unwrap_or(JNI_FALSE)
 }
@@ -1488,7 +1504,11 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRasterRedo(
     handle: jlong,
 ) -> jboolean {
     with_raster_document(handle, |document| {
-        if document.redo().unwrap_or(false) { JNI_TRUE } else { JNI_FALSE }
+        if document.redo().unwrap_or(false) {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
     })
     .unwrap_or(JNI_FALSE)
 }
