@@ -145,7 +145,17 @@ unsafe extern "C" {
     fn glGenTextures(count: i32, textures: *mut u32);
     fn glBindTexture(target: u32, texture: u32);
     fn glTexParameteri(target: u32, pname: u32, param: i32);
-    fn glTexImage2D(target: u32, level: i32, internal_format: i32, width: i32, height: i32, border: i32, format: u32, kind: u32, pixels: *const c_void);
+    fn glTexImage2D(
+        target: u32,
+        level: i32,
+        internal_format: i32,
+        width: i32,
+        height: i32,
+        border: i32,
+        format: u32,
+        kind: u32,
+        pixels: *const c_void,
+    );
     fn glActiveTexture(texture: u32);
     fn glUniform1i(location: i32, value: i32);
     fn glDeleteTextures(count: i32, textures: *const u32);
@@ -225,7 +235,11 @@ unsafe fn create_texture_program() -> Result<(u32, u32, u32, i32), ()> {
         Err(error) => { glDeleteShader(vertex); return Err(error); }
     };
     let program = glCreateProgram();
-    if program == 0 { glDeleteShader(vertex); glDeleteShader(fragment); return Err(()); }
+    if program == 0 {
+        glDeleteShader(vertex);
+        glDeleteShader(fragment);
+        return Err(());
+    }
     glAttachShader(program, vertex);
     glAttachShader(program, fragment);
     glLinkProgram(program);
@@ -233,7 +247,10 @@ unsafe fn create_texture_program() -> Result<(u32, u32, u32, i32), ()> {
     glDeleteShader(fragment);
     let mut status = 0;
     glGetProgramiv(program, GL_LINK_STATUS, &mut status);
-    if status == 0 { glDeleteProgram(program); return Err(()); }
+    if status == 0 {
+        glDeleteProgram(program);
+        return Err(());
+    }
     let position_name = CString::new("a_position").map_err(|_| ())?;
     let uv_name = CString::new("a_uv").map_err(|_| ())?;
     let sampler_name = CString::new("u_texture").map_err(|_| ())?;
@@ -435,22 +452,26 @@ impl AndroidGlesSurface {
             ANativeWindow_release(window);
             return Err(());
         }
-        let (texture_program, texture_position_attribute, texture_uv_attribute, texture_sampler_uniform) =
-            match create_texture_program() {
-                Ok(values) => values,
-                Err(()) => {
-                    glDeleteBuffers(1, &index_buffer);
-                    glDeleteProgram(batch_program);
-                    glDeleteBuffers(1, &vertex_buffer);
-                    glDeleteProgram(program);
-                    eglMakeCurrent(display, ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
-                    eglDestroySurface(display, surface);
-                    eglDestroyContext(display, context);
-                    eglTerminate(display);
-                    ANativeWindow_release(window);
-                    return Err(());
-                }
-            };
+        let (
+            texture_program,
+            texture_position_attribute,
+            texture_uv_attribute,
+            texture_sampler_uniform,
+        ) = match create_texture_program() {
+            Ok(values) => values,
+            Err(()) => {
+                glDeleteBuffers(1, &index_buffer);
+                glDeleteProgram(batch_program);
+                glDeleteBuffers(1, &vertex_buffer);
+                glDeleteProgram(program);
+                eglMakeCurrent(display, ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
+                eglDestroySurface(display, surface);
+                eglDestroyContext(display, context);
+                eglTerminate(display);
+                ANativeWindow_release(window);
+                return Err(());
+            }
+        };
         let mut texture_id = 0;
         glGenTextures(1, &mut texture_id);
         if texture_id == 0 {
@@ -467,16 +488,36 @@ impl AndroidGlesSurface {
             return Err(());
         }
         Ok(Self {
-            window, display, surface, context, program, position_attribute, color_uniform,
-            vertex_buffer, batch_program, batch_position_attribute, batch_color_attribute,
-            index_buffer, texture_program, texture_position_attribute, texture_uv_attribute,
-            texture_sampler_uniform, texture_id, texture_uploaded: false,
+            window,
+            display,
+            surface,
+            context,
+            program,
+            position_attribute,
+            color_uniform,
+            vertex_buffer,
+            batch_program,
+            batch_position_attribute,
+            batch_color_attribute,
+            index_buffer,
+            texture_program,
+            texture_position_attribute,
+            texture_uv_attribute,
+            texture_sampler_uniform,
+            texture_id,
+            texture_uploaded: false,
         })
     }
 
     fn upload_texture_rgba8(&mut self, texture: &TextureData) -> bool {
-        let width = match i32::try_from(texture.width()) { Ok(v) => v, Err(_) => return false };
-        let height = match i32::try_from(texture.height()) { Ok(v) => v, Err(_) => return false };
+        let width = match i32::try_from(texture.width()) {
+            Ok(v) => v,
+            Err(_) => return false,
+        };
+        let height = match i32::try_from(texture.height()) {
+            Ok(v) => v,
+            Err(_) => return false,
+        };
         if unsafe { eglMakeCurrent(self.display, self.surface, self.surface, self.context) } == 0 {
             return false;
         }
@@ -487,8 +528,15 @@ impl AndroidGlesSurface {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
             glTexImage2D(
-                GL_TEXTURE_2D, 0, GL_RGBA as i32, width, height, 0, GL_RGBA,
-                GL_UNSIGNED_BYTE, texture.pixels().as_ptr().cast(),
+                GL_TEXTURE_2D,
+                0,
+                GL_RGBA as i32,
+                width,
+                height,
+                0,
+                GL_RGBA,
+                GL_UNSIGNED_BYTE,
+                texture.pixels().as_ptr().cast(),
             );
             glBindTexture(GL_TEXTURE_2D, 0);
         }
@@ -499,8 +547,13 @@ impl AndroidGlesSurface {
     fn present_texture(&mut self, x: f32, y: f32, width: f32, height: f32) -> bool {
         let sw = unsafe { ANativeWindow_getWidth(self.window) };
         let sh = unsafe { ANativeWindow_getHeight(self.window) };
-        if !self.texture_uploaded || sw <= 0 || sh <= 0 || width <= 0.0 || height <= 0.0
-            || ![x, y, width, height].iter().all(|v| v.is_finite()) {
+        if !self.texture_uploaded
+            || sw <= 0
+            || sh <= 0
+            || width <= 0.0
+            || height <= 0.0
+            || ![x, y, width, height].iter().all(|v| v.is_finite())
+        {
             return false;
         }
         let left = x * 2.0 - 1.0;
@@ -509,27 +562,53 @@ impl AndroidGlesSurface {
         let bottom = 1.0 - (y + height) * 2.0;
         // Interleaved position (x,y) and UV (u,v); rows in TextureData are top-to-bottom.
         let vertices: [f32; 16] = [
-            left, bottom, 0.0, 1.0, right, bottom, 1.0, 1.0,
-            left, top, 0.0, 0.0, right, top, 1.0, 0.0,
+            left, bottom, 0.0, 1.0, right, bottom, 1.0, 1.0, left, top, 0.0, 0.0, right, top, 1.0,
+            0.0,
         ];
         unsafe {
-            if eglMakeCurrent(self.display, self.surface, self.surface, self.context) == 0 { return false; }
+            if eglMakeCurrent(self.display, self.surface, self.surface, self.context) == 0 {
+                return false;
+            }
             glViewport(0, 0, sw, sh);
             glClearColor(0.0, 0.0, 0.0, 0.0);
             glClear(GL_COLOR_BUFFER_BIT);
             glEnable(GL_BLEND);
-            glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            glBlendFuncSeparate(
+                GL_SRC_ALPHA,
+                GL_ONE_MINUS_SRC_ALPHA,
+                GL_ONE,
+                GL_ONE_MINUS_SRC_ALPHA,
+            );
             glUseProgram(self.texture_program);
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, self.texture_id);
             glUniform1i(self.texture_sampler_uniform, 0);
             glBindBuffer(GL_ARRAY_BUFFER, self.vertex_buffer);
-            glBufferData(GL_ARRAY_BUFFER, std::mem::size_of_val(&vertices) as isize, vertices.as_ptr().cast(), GL_DYNAMIC_DRAW);
+            glBufferData(
+                GL_ARRAY_BUFFER,
+                std::mem::size_of_val(&vertices) as isize,
+                vertices.as_ptr().cast(),
+                GL_DYNAMIC_DRAW,
+            );
             let stride = (4 * std::mem::size_of::<f32>()) as i32;
             glEnableVertexAttribArray(self.texture_position_attribute);
-            glVertexAttribPointer(self.texture_position_attribute, 2, GL_FLOAT, 0, stride, ptr::null());
+            glVertexAttribPointer(
+                self.texture_position_attribute,
+                2,
+                GL_FLOAT,
+                0,
+                stride,
+                ptr::null(),
+            );
             glEnableVertexAttribArray(self.texture_uv_attribute);
-            glVertexAttribPointer(self.texture_uv_attribute, 2, GL_FLOAT, 0, stride, (2 * std::mem::size_of::<f32>()) as *const c_void);
+            glVertexAttribPointer(
+                self.texture_uv_attribute,
+                2,
+                GL_FLOAT,
+                0,
+                stride,
+                (2 * std::mem::size_of::<f32>()) as *const c_void,
+            );
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
             glDisableVertexAttribArray(self.texture_position_attribute);
             glDisableVertexAttribArray(self.texture_uv_attribute);
@@ -749,33 +828,64 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRenderClearFram
 /// Uploads tightly packed RGBA8 pixels into the surface-owned GLES2 texture.
 #[no_mangle]
 pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeUploadTextureRgba8(
-    env: JNIEnv<'_>, _this: JObject<'_>, handle: jlong, width: i32, height: i32, pixels: JByteArray<'_>,
+    env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    handle: jlong,
+    width: i32,
+    height: i32,
+    pixels: JByteArray<'_>,
 ) -> jboolean {
-    if handle == 0 || width <= 0 || height <= 0 { return JNI_FALSE; }
-    let expected = match (width as usize).checked_mul(height as usize).and_then(|n| n.checked_mul(4)) {
+    if handle == 0 || width <= 0 || height <= 0 {
+        return JNI_FALSE;
+    }
+    let expected = match (width as usize)
+        .checked_mul(height as usize)
+        .and_then(|n| n.checked_mul(4))
+    {
         Some(n) if n <= i32::MAX as usize => n,
         _ => return JNI_FALSE,
     };
-    let length = match env.get_array_length(&pixels) { Ok(n) if n as usize == expected => n as usize, _ => return JNI_FALSE };
+    let length = match env.get_array_length(&pixels) {
+        Ok(n) if n as usize == expected => n as usize,
+        _ => return JNI_FALSE,
+    };
     let mut bytes = vec![0_i8; length];
-    if env.get_byte_array_region(&pixels, 0, &mut bytes).is_err() { return JNI_FALSE; }
+    if env.get_byte_array_region(&pixels, 0, &mut bytes).is_err() {
+        return JNI_FALSE;
+    }
     let rgba = bytes.into_iter().map(|value| value as u8).collect();
     let texture = match TextureData::new_rgba8(width as u32, height as u32, rgba) {
-        Ok(value) => value, Err(_) => return JNI_FALSE,
+        Ok(value) => value,
+        Err(_) => return JNI_FALSE,
     };
     let renderer = unsafe { &mut *(handle as *mut AndroidGlesSurface) };
-    if renderer.upload_texture_rgba8(&texture) { JNI_TRUE } else { JNI_FALSE }
+    if renderer.upload_texture_rgba8(&texture) {
+        JNI_TRUE
+    } else {
+        JNI_FALSE
+    }
 }
 
 /// Draws the most recently uploaded RGBA8 texture into normalized top-left bounds.
 #[no_mangle]
 pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRenderTexture(
-    _env: JNIEnv<'_>, _this: JObject<'_>, handle: jlong,
-    x: jfloat, y: jfloat, width: jfloat, height: jfloat,
+    _env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    handle: jlong,
+    x: jfloat,
+    y: jfloat,
+    width: jfloat,
+    height: jfloat,
 ) -> jboolean {
-    if handle == 0 { return JNI_FALSE; }
+    if handle == 0 {
+        return JNI_FALSE;
+    }
     let renderer = unsafe { &mut *(handle as *mut AndroidGlesSurface) };
-    if renderer.present_texture(x, y, width, height) { JNI_TRUE } else { JNI_FALSE }
+    if renderer.present_texture(x, y, width, height) {
+        JNI_TRUE
+    } else {
+        JNI_FALSE
+    }
 }
 
 /// Destroys the presenter and releases its EGL and ANativeWindow resources.
