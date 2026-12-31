@@ -504,6 +504,14 @@ impl AndroidGlesSurface {
             glViewport(0, 0, sw, sh);
             glClearColor(0.0, 0.0, 0.0, 0.0);
             glClear(GL_COLOR_BUFFER_BIT);
+            // Keep the single-rectangle path consistent with batch source-over blending.
+            glEnable(GL_BLEND);
+            glBlendFuncSeparate(
+                GL_SRC_ALPHA,
+                GL_ONE_MINUS_SRC_ALPHA,
+                GL_ONE,
+                GL_ONE_MINUS_SRC_ALPHA,
+            );
             glUseProgram(self.program);
             glUniform4f(self.color_uniform, color[0], color[1], color[2], color[3]);
             glEnableVertexAttribArray(self.position_attribute);
@@ -517,6 +525,7 @@ impl AndroidGlesSurface {
             glVertexAttribPointer(self.position_attribute, 2, GL_FLOAT, 0, 0, ptr::null());
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
             glDisableVertexAttribArray(self.position_attribute);
+            glDisable(GL_BLEND);
             glBindBuffer(GL_ARRAY_BUFFER, 0);
             eglSwapBuffers(self.display, self.surface) != 0
         }
