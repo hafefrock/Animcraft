@@ -401,6 +401,8 @@ fn destroy_surface(handle: jlong) {
     drop(entry);
 }
 
+// Used by the upcoming native raster-document JNI entry points.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum RasterTextureUploadError {
     Composite(RasterImageError),
@@ -703,6 +705,10 @@ impl AndroidGlesSurface {
     }
 
     /// Composites the native raster layer stack and uploads the result to GLES2.
+    ///
+    /// Kept as the native integration seam until the raster-document JNI handle
+    /// is introduced; the current Kotlin bridge still uploads raw RGBA8 buffers.
+    #[allow(dead_code)]
     ///
     /// The CPU composite and texture copy are both completed with explicit
     /// allocation/error handling before the GL upload begins.
