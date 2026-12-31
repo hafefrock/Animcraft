@@ -585,39 +585,40 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeDestroyGlesSurf
     }
 }
 
-/// Validates JNI batch geometry through the backend-neutral renderer contract.
-fn validate_draw_frame_batch(
+/// Converts JNI batch geometry through the backend-neutral renderer contract.
+fn convert_draw_frame_batch(
     packed_vertices: &[f32],
     raw_indices: &[i32],
     viewport_width: u32,
     viewport_height: u32,
-) -> bool {
+) -> Option<(Vec<f32>, Vec<u16>)> {
     if packed_vertices.is_empty() || packed_vertices.len() % 6 != 0 {
-        return false;
+        return None;
     }
     let vertices = packed_vertices
         .chunks_exact(6)
         .map(|vertex| Vertex2D {
             position: [vertex[0], vertex[1]],
-            color: Color::WHITE,
+            color: Color::rgba(
+                (vertex[2].clamp(0.0, 1.0) * 255.0).round() as u8,
+                (vertex[3].clamp(0.0, 1.0) * 255.0).round() as u8,
+                (vertex[4].clamp(0.0, 1.0) * 255.0).round() as u8,
+                (vertex[5].clamp(0.0, 1.0) * 255.0).round() as u8,
+            ),
         })
         .collect();
-    let indices = match raw_indices
+    let indices = raw_indices
         .iter()
         .map(|index| u32::try_from(*index))
         .collect::<Result<Vec<_>, _>>()
-    {
-        Ok(indices) => indices,
-        Err(_) => return false,
-    };
-    DrawFrame2D {
+        .ok()?;
+    let frame = DrawFrame2D {
         viewport_width,
         viewport_height,
         vertices,
         indices,
-    }
-    .validate()
-    .is_ok()
+    };
+    frame.to_gles2_batch().ok()
 }
 
 /// Submit one indexed 2D batch. Each vertex contains x, y, r, g, b, a;
@@ -667,31 +668,19 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRenderBatch(
     let renderer = unsafe { &mut *(handle as *mut AndroidGlesSurface) };
     let viewport_width = unsafe { ANativeWindow_getWidth(renderer.window) };
     let viewport_height = unsafe { ANativeWindow_getHeight(renderer.window) };
-    if viewport_width <= 0
-        || viewport_height <= 0
-        || !validate_draw_frame_batch(
-            &packed_vertices,
-            &raw_indices,
-            viewport_width as u32,
-            viewport_height as u32,
-        )
-    {
+    if viewport_width <= 0 || viewport_height <= 0 {
         return JNI_FALSE;
     }
-    let vertex_count = vertex_len / 6;
-    let mut gpu_indices = Vec::with_capacity(index_len);
-    for index in raw_indices {
-        if index < 0 || index as usize >= vertex_count {
-            return JNI_FALSE;
-        }
-        gpu_indices.push(index as u16);
-    }
-    for vertex in packed_vertices.chunks_exact_mut(6) {
-        for channel in &mut vertex[2..6] {
-            *channel = channel.clamp(0.0, 1.0);
-        }
-    }
-    if renderer.present_batch(&packed_vertices, &gpu_indices) {
+    let (gpu_vertices, gpu_indices) = match convert_draw_frame_batch(
+        &packed_vertices,
+        &raw_indices,
+        viewport_width as u32,
+        viewport_height as u32,
+    ) {
+        Some(batch) => batch,
+        None => return JNI_FALSE,
+    };
+    if renderer.present_batch(&gpu_vertices, &gpu_indices) {
         JNI_TRUE
     } else {
         JNI_FALSE

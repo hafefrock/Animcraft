@@ -27,7 +27,7 @@ Status: EGL/OpenGL ES 2.0 dan jalur gambar persegi panjang shader GLES2 telah di
 
 ### Batasan yang masih ada
 - Jalur GLES2 menyediakan JNI `nativeRenderBatch` untuk mengunggah vertex berwarna dan indeks lalu menggambar satu batch indexed triangles per frame menggunakan VBO/IBO. Format vertex JNI adalah enam `float` berurutan: `x, y, r, g, b, a`; posisi NDC dan warna 0–1. Indeks dikonversi ke 16-bit agar kompatibel dengan OpenGL ES 2.0 tanpa ekstensi indeks 32-bit.
-- Data JNI divalidasi kembali melalui kontrak backend-neutral `DrawFrame2D::validate()` dari crate `animcraft-renderer` sebelum dikirim ke GPU. Pemeriksaan ini memastikan viewport valid, posisi finite, indeks berada dalam rentang vertex, dan jumlah indeks membentuk triangle.
+- Data JNI dikonversi menjadi `DrawFrame2D` lalu divalidasi dan dipaketkan melalui `DrawFrame2D::to_gles2_batch()` di crate `animcraft-renderer`. Adapter menghasilkan vertex interleaved enam-float dan indeks `u16`, serta menolak viewport/geometri/indeks tidak valid dan frame tanpa triangle. Warna 8-bit dari kontrak renderer dinormalisasi ke rentang 0–1 untuk shader GLES2.
 - Texture upload, blending/layer compositing, dan adapter Vulkan belum tersedia.
 - Handle presenter harus dipakai secara serial pada thread render dan dihancurkan tepat satu kali. Integrasi Kotlin harus mengatur lifecycle `Surface` dan pemanggilan native pada thread yang sama.
 - JNI baru belum ditambahkan ke `NativeBridge.kt`; kontrak Kotlin akan disambungkan setelah cross-build native lolos.

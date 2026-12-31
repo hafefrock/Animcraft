@@ -49,6 +49,42 @@ impl DrawFrame2D {
         self.indices.is_empty()
     }
 
+    /// Converts this frame into the interleaved vertex format used by GLES2.
+    ///
+    /// Each vertex is emitted as x, y, r, g, b, a, with color channels
+    /// normalized to [0, 1]. Indices are narrowed to u16 for GLES2.
+    pub fn to_gles2_batch(&self) -> Result<(Vec<f32>, Vec<u16>), &'static str> {
+        self.validate()?;
+        if self.indices.is_empty() {
+            return Err("Frame tidak memiliki triangle untuk dirender");
+        }
+        if self.vertices.len() > u16::MAX as usize + 1 {
+            return Err("Jumlah vertex melebihi batas indeks GLES2");
+        }
+
+        let mut packed_vertices = Vec::with_capacity(self.vertices.len() * 6);
+        for vertex in &self.vertices {
+            packed_vertices.extend([
+                vertex.position[0],
+                vertex.position[1],
+                f32::from(vertex.color.r) / 255.0,
+                f32::from(vertex.color.g) / 255.0,
+                f32::from(vertex.color.b) / 255.0,
+                f32::from(vertex.color.a) / 255.0,
+            ]);
+        }
+
+        let indices = self
+            .indices
+            .iter()
+            .map(|index| {
+                u16::try_from(*index).map_err(|_| "Indeks melebihi batas GLES2")
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+
+        Ok((packed_vertices, indices))
+    }
+
     /// Validates geometry before it crosses the GPU backend boundary.
     pub fn validate(&self) -> Result<(), &'static str> {
         if self.viewport_width == 0 || self.viewport_height == 0 {
@@ -166,6 +202,37 @@ mod tests {
         assert_eq!(frame.vertices[0].position, [-0.5, 0.5]);
         assert_eq!(frame.vertices[2].position, [0.5, -0.5]);
         assert_eq!(frame.validate(), Ok(()));
+    }
+
+    #[test]
+    fn konversi_gles2_menghasilkan_vertex_interleaved_dan_indeks_u16() {
+        let mut renderer = Renderer2D::new(100, 100).expect("viewport valid");
+        renderer
+            .fill_rect(
+                Rect {
+                    x: 25.0,
+                    y: 25.0,
+                    width: 50.0,
+                    height: 50.0,
+                },
+                Color::rgba(255, 128, 0, 255),
+            )
+            .expect("rectangle valid");
+
+        let frame = renderer.finish();
+        let (vertices, indices) = frame.to_gles2_batch().expect("batch valid");
+        assert_eq!(vertices.len(), 24);
+        assert_eq!(&vertices[0..6], &[-0.5, 0.5, 1.0, 128.0 / 255.0, 0.0, 1.0]);
+        assert_eq!(indices, vec![0, 1, 2, 0, 2, 3]);
+    }
+
+    #[test]
+    fn konversi_gles2_menolak_frame_kosong() {
+        let frame = Renderer2D::new(100, 100).expect("viewport valid").finish();
+        assert_eq!(
+            frame.to_gles2_batch(),
+            Err("Frame tidak memiliki triangle untuk dirender")
+        );
     }
 
     #[test]
