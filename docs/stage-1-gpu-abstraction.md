@@ -12,7 +12,7 @@ Status: kontrak dan geometri 2D tersedia serta diuji otomatis.
 
 ## Subtahap 1.2 — Android EGL/OpenGL ES surface bootstrap
 
-Status: EGL/OpenGL ES 2.0, rectangle shader, indexed batch, upload tekstur RGBA8, dan sampling tekstur telah diimplementasikan pada sisi native. Cross-build CI terbaru berhasil; verifikasi perangkat dan lifecycle GPU masih wajib.
+Status: implementasi native dan integrasi Kotlin telah diuji pada perangkat. Clear frame, rectangle, indexed batch, sampling tekstur RGBA8, rotasi, pause/resume, navigasi tab, dan Surface/Presenter recreation dilaporkan berhasil.
 
 ### Yang diimplementasikan
 - Adapter Android khusus target `cfg(target_os = "android")`.
@@ -34,7 +34,7 @@ Status: EGL/OpenGL ES 2.0, rectangle shader, indexed batch, upload tekstur RGBA8
 - Satu tekstur dimiliki tiap presenter dan dilepas saat presenter dihancurkan.
 
 ### Batasan yang masih ada
-- Upload dan sampling tekstur belum diverifikasi secara visual pada perangkat Android.
+- Upload dan sampling tekstur RGBA8 telah diverifikasi secara visual pada perangkat Android.
 - Jalur upload membuang error GL lama secara terbatas, memeriksa query batas maksimum tekstur, memeriksa error setelah upload, dan membatalkan status tekstur valid ketika operasi gagal.
 - Saat presenter dihancurkan, objek GL hanya dihapus jika context berhasil dibuat current. Jika context sudah tidak dapat dibuat current, EGL surface/context tetap dihancurkan dan referensi ANativeWindow dilepas; pelepasan context menjadi mekanisme pembersihan resource GL yang tersisa.
 - Pemulihan context loss secara in-place belum tersedia. Kontrak aman saat ini adalah menghentikan pemakaian handle lama, menghancurkan presenter, lalu membuat presenter baru dari Surface yang valid.
@@ -42,8 +42,8 @@ Status: EGL/OpenGL ES 2.0, rectangle shader, indexed batch, upload tekstur RGBA8
 - Layer compositing penuh dan adapter Vulkan belum tersedia.
 - Handle presenter adalah ID opaque yang diperiksa oleh registry native, bukan pointer mentah. Handle tidak dikenal atau sudah dihancurkan ditolak. Handle terikat pada thread pembuat EGL; operasi pada thread lain ditolak. Semua operasi pada satu presenter harus diserialisasi dan destroy harus dijalankan pada thread pemilik. Jangan menggunakan handle setelah `nativeDestroyGlesSurface`.
 - Pause/resume atau pergantian Surface harus menghentikan render pada handle lama, menghancurkannya pada thread pemilik, lalu membuat handle baru saat Surface baru tersedia. Registry JNI menolak handle stale/double-destroy dan akses lintas-thread; pemanggil Kotlin tetap wajib menjamin urutan lifecycle ini.
-- JNI baru belum ditambahkan ke `NativeBridge.kt`; integrasi Kotlin untuk surface, batch, dan tekstur belum dilakukan.
-- Keberhasilan build tidak membuktikan frame tampil di perangkat; verifikasi perangkat tetap wajib.
+- JNI renderer telah dideklarasikan pada `NativeBridge.kt` dan dihubungkan melalui controller/host Surface Kotlin. Detail implementasi berada pada aplikasi Android.
+- Pengujian perangkat untuk empat mode visual dan lifecycle dasar telah dilaporkan berhasil. Pemulihan EGL context loss yang benar-benar terjadi secara alami belum dipaksa dan diverifikasi terpisah.
 
 ## Subtahap 1.3 — Kontrak data tekstur CPU dan jalur upload GLES2
 
@@ -60,11 +60,11 @@ Status: tipe data tekstur RGBA8 backend-neutral beserta jalur upload/sampling GL
 ## Kriteria lanjutan
 
 1. Penanganan error upload GL, validasi ukuran maksimum tekstur, dan pembersihan resource ketika context tidak dapat dibuat current telah diperkuat pada sisi native.
-2. Sambungkan metode JNI ke lifecycle `SurfaceHolder.Callback` atau komponen surface setara di Kotlin; integrasi Kotlin dilakukan pada tahap yang dikoordinasikan terpisah.
-3. Sambungkan dan verifikasi batch serta texture rendering pada perangkat Android.
-4. Uji pause/resume, surface recreation, context loss, dan thread ownership. Strategi pemulihan yang didukung saat ini adalah destroy lalu create presenter baru, bukan pemulihan context in-place.
-5. Verifikasi frame dan tekstur tampil benar pada perangkat Android nyata.
-6. Evaluasi Skia sebagai kandidat renderer 2D tanpa menghapus jalur GLES2 sebelum prototype ARM64/ARM32, benchmark, dan uji perangkat berhasil.
+2. Integrasi Kotlin dan lifecycle Surface telah dilakukan.
+3. Batch dan texture rendering telah diuji pada perangkat.
+4. Pause/resume, rotasi, navigasi tab, dan Surface recreation telah diuji; pemulihan context loss alami masih belum diuji secara paksa.
+5. Empat mode render telah diverifikasi tampil pada perangkat Android.
+6. Evaluasi Skia tetap menjadi pekerjaan terpisah; jalur GLES2 tidak boleh dihapus sebelum pengganti lulus gerbang ARM64/ARM32, benchmark, dan uji perangkat.
 
 ## Validasi
 
