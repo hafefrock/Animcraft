@@ -8,11 +8,14 @@ Animcraft adalah studio animasi Android dengan pendekatan **2D-first**. Konten k
 
 SVG adalah format aset animasi, bukan hanya format gambar vector. Animcraft menargetkan impor elemen SVG yang tetap dapat diedit, konversi animasi SVG yang didukung ke timeline/keyframe Animcraft, serta playback dan rendering vector. Batas kompatibilitas SVG/SMIL/CSS akan didokumentasikan secara eksplisit.
 
+JavaScript adalah bahasa scripting dan ekstensi resmi Animcraft untuk plugin, automation, animation scripting, tool, efek, dan ekstensi. JavaScript berjalan di atas API host yang terversi; Rust tetap menjadi core otoritatif dan Kotlin tetap menjadi UI/platform Android.
+
 ## Status pengerjaan
 
 - Tahap 0: selesai; integrasi JNI Rust telah dijalankan dan mengembalikan format proyek v1 pada perangkat Android.
 - Tahap 1: sedang berjalan. Kontrak GPU, geometri 2D, jalur GLES2, batch rendering, dan upload/sampling tekstur telah diimplementasikan pada sisi native; cross-build CI terbaru berhasil. Verifikasi visual pada perangkat Android dan penanganan lifecycle/context GPU masih wajib. Lihat `docs/stage-1-gpu-abstraction.md`.
-- Evaluasi library eksternal: evaluasi awal Skia, usvg/resvg, animasi SVG, dan FFmpeg dicatat di `docs/technology-evaluation-rendering-svg-media.md`. Belum ada dependency baru yang ditambahkan atau migrasi renderer yang dilakukan.
+- Evaluasi library eksternal: evaluasi awal Skia, usvg/resvg, animasi SVG, dan FFmpeg dicatat di `docs/technology-evaluation-rendering-svg-media.md`.
+- JavaScript: arsitektur runtime, API ekstensi, dan kandidat engine dicatat di `docs/javascript-runtime-extension-architecture.md`. QuickJS-NG melalui rquickjs dan Boa masih kandidat prototype; belum ada engine atau dependency yang ditambahkan.
 - Tahap 2 dan seterusnya: belum dimulai.
 
 ## Tahapan
@@ -33,8 +36,9 @@ SVG adalah format aset animasi, bukan hanya format gambar vector. Animcraft mena
 | 11 | Efek visual | Efek 2D dan compositing nodes |
 | 12 | Audio dan lip-sync | Audio timeline, waveform, sinkronisasi mulut |
 | 13 | Ekspor video | Render frame, encoding Android, ekspor video |
-| 14 | UI editor lengkap | Workspace editor, panel, tool, timeline, manajemen aset |
-| 15 | Optimasi dan stabilisasi | Kinerja, kompatibilitas perangkat, crash testing, rilis |
+| 14 | JavaScript runtime dan extension API | Engine terpilih setelah prototype Android ARM64/ARM32; plugin sandbox/capabilities; API terversi untuk project, scene, timeline, SVG, tools, effects, events, dan declarative UI contributions; TypeScript declarations dan dokumentasi |
+| 15 | UI editor lengkap | Workspace editor, panel, tool, timeline, manajemen aset, serta UI extension yang dirender Kotlin |
+| 16 | Optimasi dan stabilisasi | Kinerja, kompatibilitas perangkat, crash testing, keamanan plugin, rilis |
 
 ## Gerbang pemilihan library
 
@@ -43,6 +47,8 @@ SVG adalah format aset animasi, bukan hanya format gambar vector. Animcraft mena
 - Timeline/keyframe Animcraft adalah model playback kanonis. Importer SMIL/CSS dilakukan bertahap dan tidak mengeksekusi script SVG.
 - Skottie dapat dievaluasi untuk Lottie, terpisah dari SVG.
 - FFmpeg dievaluasi untuk media/export dengan audit konfigurasi dan lisensi LGPL/GPL sebelum dependency dimasukkan.
+- QuickJS-NG melalui rquickjs adalah kandidat pertama untuk prototype JavaScript; Boa menjadi pembanding. Keduanya wajib lulus build ARM64/ARM32, uji ECMAScript, batas resource, pengujian permission, performa, dan ukuran binary sebelum keputusan produksi.
+- JavaScript hanya menjadi control/extension layer. Render loop, GPU, project state, dan operasi berat tetap berada di Rust/native.
 - Jalur GLES2 yang sudah ada tidak boleh dihapus sebelum pengganti lolos semua gerbang kompatibilitas dan uji.
 
 ## Definisi selesai
