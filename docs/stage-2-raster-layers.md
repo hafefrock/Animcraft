@@ -19,6 +19,7 @@ Implementasi fondasi core dimulai. API ini masih berupa model data Rust dan belu
 - Indeks 0 adalah layer paling bawah; layer baru ditambahkan di atas.
 - Setiap `RasterLayer` memiliki ID stabil selama hidupnya di dalam stack, nama, visibilitas, opacity, dan gambar raster sendiri.
 - Layer dapat ditambah, dihapus, dipindah, dan properti tampilannya diubah.
+- `LayerCommand` merekam operasi tambah/hapus/pindah/rename/visibility/opacity untuk undo/redo.
 
 ## Brush dan stroke
 
@@ -31,10 +32,12 @@ Implementasi fondasi core dimulai. API ini masih berupa model data Rust dan belu
 
 ## Undo/redo
 
+- `LayerCommand`, `LayerHistory`
 - `UndoHistory` menyimpan perintah stroke dengan kapasitas maksimum yang ditentukan saat dibuat.
 - Undo dan redo menerapkan kembali perubahan piksel.
 - Stroke baru setelah undo membuang cabang redo.
 - Saat kapasitas terlampaui, perintah terlama dibuang.
+- `LayerHistory` menyimpan riwayat operasi layer terpisah dari `UndoHistory` untuk stroke.
 
 ## API utama
 
@@ -47,7 +50,7 @@ Implementasi fondasi core dimulai. API ini masih berupa model data Rust dan belu
 
 - Compositing dasar seluruh layer RGBA8 tersedia dengan urutan bawah-ke-atas serta dukungan visibility dan opacity.
 - Belum ada brush texture, pressure/tilt stylus, smoothing lanjutan, selection, atau fill tool.
-- Undo/redo saat ini mencakup perubahan piksel pada satu `RasterImage`; operasi layer dan metadata belum masuk command history.
+- Riwayat stroke (`UndoHistory`) dan riwayat layer (`LayerHistory`) masih terpisah; belum ada satu riwayat global yang mengurutkan operasi gambar dan layer bersama-sama.
 - Model raster belum terhubung ke JNI, GLES2 texture upload, penyimpanan proyek, atau UI Android.
 - Loop compositing sudah memakai iterasi buffer RGBA8 langsung untuk mengurangi overhead akses piksel; benchmark dan verifikasi kinerja kanvas resolusi besar belum dilakukan.
 
