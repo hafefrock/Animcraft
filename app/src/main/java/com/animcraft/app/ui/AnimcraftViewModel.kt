@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 enum class StudioTab {
+    EDITOR,
     PROYEK,
     ROADMAP,
     BRIDGE
@@ -31,7 +32,7 @@ sealed interface FormValidationState {
 }
 
 data class AnimcraftUiState(
-    val selectedTab: StudioTab = StudioTab.PROYEK,
+    val selectedTab: StudioTab = StudioTab.EDITOR,
     val nameInput: String = ProjectInfo.SAMPLE.name,
     val fpsInput: String = ProjectInfo.SAMPLE.framesPerSecond.toString(),
     val widthInput: String = ProjectInfo.SAMPLE.width.toString(),
