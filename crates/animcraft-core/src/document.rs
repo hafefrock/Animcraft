@@ -269,15 +269,11 @@ mod tests {
     #[test]
     fn menolak_stroke_ke_layer_yang_tidak_ada() {
         let mut document = RasterDocument::new(2, 2, 4).expect("dokumen valid");
+        let layer = document.add_layer("Temporary").expect("layer valid");
+        document.remove_layer(layer).expect("remove valid");
         let brush = Brush::new(1, Rgba8::rgba(0, 0, 0, 255)).expect("brush valid");
         assert_eq!(
-            document.draw_stroke(
-                // ID layer pertama dalam dokumen baru tidak pernah dialokasikan.
-                crate::raster::LayerId::from_test_only(),
-                brush,
-                [0.0, 0.0],
-                [0.0, 0.0]
-            ),
+            document.draw_stroke(layer, brush, [0.0, 0.0], [0.0, 0.0]),
             Err(RasterDocumentError::Layer(LayerStackError::InvalidIndex))
         );
     }
