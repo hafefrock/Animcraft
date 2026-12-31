@@ -31,6 +31,7 @@ interface NativeGlesApi<S : Any> {
     fun renderBatch(handle: Long, vertices: FloatArray, indices: IntArray): Boolean
     fun uploadTextureRgba8(handle: Long, width: Int, height: Int, pixels: ByteArray): Boolean
     fun renderTexture(handle: Long, x: Float, y: Float, width: Float, height: Float): Boolean
+    fun renderRaster(documentHandle: Long, surfaceHandle: Long, x: Float, y: Float, width: Float, height: Float): Boolean = false
     fun destroySurface(handle: Long)
 }
 
