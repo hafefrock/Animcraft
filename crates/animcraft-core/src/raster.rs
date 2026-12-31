@@ -313,6 +313,177 @@ impl LayerStack {
     }
 }
 
+
+/// Satu operasi pada struktur atau properti layer yang dapat dibatalkan.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LayerCommand {
+    kind: LayerCommandKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum LayerCommandKind {
+    Added { layer: RasterLayer, index: usize },
+    Removed { layer: RasterLayer, index: usize },
+    Moved { id: LayerId, from: usize, to: usize },
+    Renamed { id: LayerId, before: String, after: String },
+    Visibility { id: LayerId, before: bool, after: bool },
+    Opacity { id: LayerId, before: u8, after: u8 },
+}
+
+impl LayerCommand {
+    /// Menambahkan layer dan menghasilkan perintah yang dapat di-undo.
+    pub fn add(stack: &mut LayerStack, name: impl Into<String>) -> Result<Self, LayerStackError> {
+        let id = stack.add_layer(name)?;
+        let index = stack.layers.iter().position(|layer| layer.id == id)
+            .expect("layer baru harus ada di stack");
+        let layer = stack.layers[index].clone();
+        Ok(Self { kind: LayerCommandKind::Added { layer, index } })
+    }
+
+    /// Menghapus layer dan menyimpan isinya untuk undo.
+    pub fn remove(stack: &mut LayerStack, id: LayerId) -> Result<Self, LayerStackError> {
+        let index = stack.layers.iter().position(|layer| layer.id == id)
+            .ok_or(LayerStackError::InvalidIndex)?;
+        let layer = stack.layers.remove(index);
+        Ok(Self { kind: LayerCommandKind::Removed { layer, index } })
+    }
+
+    pub fn move_to(
+        stack: &mut LayerStack,
+        id: LayerId,
+        target_index: usize,
+    ) -> Result<Self, LayerStackError> {
+        let from = stack.layers.iter().position(|layer| layer.id == id)
+            .ok_or(LayerStackError::InvalidIndex)?;
+        stack.move_layer(id, target_index)?;
+        Ok(Self { kind: LayerCommandKind::Moved { id, from, to: target_index } })
+    }
+
+    pub fn rename(
+        stack: &mut LayerStack,
+        id: LayerId,
+        name: impl Into<String>,
+    ) -> Result<Self, LayerStackError> {
+        let layer = stack.layer_mut(id).ok_or(LayerStackError::InvalidIndex)?;
+        let before = layer.name.clone();
+        let after = name.into();
+        layer.set_name(after.clone());
+        Ok(Self { kind: LayerCommandKind::Renamed { id, before, after } })
+    }
+
+    pub fn set_visibility(
+        stack: &mut LayerStack,
+        id: LayerId,
+        visible: bool,
+    ) -> Result<Self, LayerStackError> {
+        let layer = stack.layer_mut(id).ok_or(LayerStackError::InvalidIndex)?;
+        let before = layer.visible;
+        layer.set_visible(visible);
+        Ok(Self { kind: LayerCommandKind::Visibility { id, before, after: visible } })
+    }
+
+    pub fn set_opacity(
+        stack: &mut LayerStack,
+        id: LayerId,
+        opacity: u8,
+    ) -> Result<Self, LayerStackError> {
+        let layer = stack.layer_mut(id).ok_or(LayerStackError::InvalidIndex)?;
+        let before = layer.opacity;
+        layer.set_opacity(opacity);
+        Ok(Self { kind: LayerCommandKind::Opacity { id, before, after: opacity } })
+    }
+
+    pub fn undo(&self, stack: &mut LayerStack) -> Result<(), LayerStackError> {
+        match &self.kind {
+            LayerCommandKind::Added { layer, .. } => {
+                stack.remove_layer(layer.id).ok_or(LayerStackError::InvalidIndex)?;
+            }
+            LayerCommandKind::Removed { layer, index } => {
+                stack.layers.insert(*index, layer.clone());
+            }
+            LayerCommandKind::Moved { id, from, .. } => stack.move_layer(*id, *from)?,
+            LayerCommandKind::Renamed { id, before, .. } => {
+                stack.layer_mut(*id).ok_or(LayerStackError::InvalidIndex)?.set_name(before.clone());
+            }
+            LayerCommandKind::Visibility { id, before, .. } => {
+                stack.layer_mut(*id).ok_or(LayerStackError::InvalidIndex)?.set_visible(*before);
+            }
+            LayerCommandKind::Opacity { id, before, .. } => {
+                stack.layer_mut(*id).ok_or(LayerStackError::InvalidIndex)?.set_opacity(*before);
+            }
+        }
+        Ok(())
+    }
+
+    pub fn redo(&self, stack: &mut LayerStack) -> Result<(), LayerStackError> {
+        match &self.kind {
+            LayerCommandKind::Added { layer, index } => {
+                stack.layers.insert((*index).min(stack.layers.len()), layer.clone());
+            }
+            LayerCommandKind::Removed { layer, .. } => {
+                stack.remove_layer(layer.id).ok_or(LayerStackError::InvalidIndex)?;
+            }
+            LayerCommandKind::Moved { id, to, .. } => stack.move_layer(*id, *to)?,
+            LayerCommandKind::Renamed { id, after, .. } => {
+                stack.layer_mut(*id).ok_or(LayerStackError::InvalidIndex)?.set_name(after.clone());
+            }
+            LayerCommandKind::Visibility { id, after, .. } => {
+                stack.layer_mut(*id).ok_or(LayerStackError::InvalidIndex)?.set_visible(*after);
+            }
+            LayerCommandKind::Opacity { id, after, .. } => {
+                stack.layer_mut(*id).ok_or(LayerStackError::InvalidIndex)?.set_opacity(*after);
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Riwayat undo/redo untuk operasi layer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LayerHistory {
+    commands: Vec<LayerCommand>,
+    cursor: usize,
+    capacity: usize,
+}
+
+impl LayerHistory {
+    pub fn new(capacity: usize) -> Self {
+        Self { commands: Vec::new(), cursor: 0, capacity }
+    }
+
+    pub fn can_undo(&self) -> bool { self.cursor > 0 }
+    pub fn can_redo(&self) -> bool { self.cursor < self.commands.len() }
+    pub fn len(&self) -> usize { self.commands.len() }
+    pub fn is_empty(&self) -> bool { self.commands.is_empty() }
+
+    /// Mencatat operasi layer yang sudah diterapkan.
+    pub fn push(&mut self, command: LayerCommand) {
+        if self.capacity == 0 { return; }
+        self.commands.truncate(self.cursor);
+        self.commands.push(command);
+        self.cursor = self.commands.len();
+        if self.commands.len() > self.capacity {
+            let excess = self.commands.len() - self.capacity;
+            self.commands.drain(0..excess);
+            self.cursor = self.cursor.saturating_sub(excess);
+        }
+    }
+
+    pub fn undo(&mut self, stack: &mut LayerStack) -> Result<bool, LayerStackError> {
+        if !self.can_undo() { return Ok(false); }
+        self.commands[self.cursor - 1].undo(stack)?;
+        self.cursor -= 1;
+        Ok(true)
+    }
+
+    pub fn redo(&mut self, stack: &mut LayerStack) -> Result<bool, LayerStackError> {
+        if !self.can_redo() { return Ok(false); }
+        self.commands[self.cursor].redo(stack)?;
+        self.cursor += 1;
+        Ok(true)
+    }
+}
+
 fn source_over(source: Rgba8, destination: Rgba8) -> Rgba8 {
     let source_alpha = u32::from(source.a);
     let destination_alpha = u32::from(destination.a);
