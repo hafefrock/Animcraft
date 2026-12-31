@@ -7,7 +7,9 @@ pub mod drawing;
 pub mod raster;
 
 pub use drawing::{draw_stroke, Brush, BrushError, StrokeCommand, UndoHistory};
-pub use raster::{LayerId, LayerStack, LayerStackError, RasterImage, RasterImageError, RasterLayer, Rgba8};
+pub use raster::{
+    LayerId, LayerStack, LayerStackError, RasterImage, RasterImageError, RasterLayer, Rgba8,
+};
 
 /// Informasi dasar proyek animasi.
 #[derive(Debug, Clone, PartialEq, Eq)]
