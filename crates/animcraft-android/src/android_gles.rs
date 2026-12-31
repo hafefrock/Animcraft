@@ -172,8 +172,8 @@ unsafe fn create_solid_program() -> Result<(u32, u32, i32), ()> {
     }
     let attribute = CString::new("a_position").map_err(|_| ())?;
     let uniform = CString::new("u_color").map_err(|_| ())?;
-    let position = glGetAttribLocation(program, attribute.as_ptr());
-    let color = glGetUniformLocation(program, uniform.as_ptr());
+    let position = glGetAttribLocation(program, attribute.as_ptr() as *const i8);
+    let color = glGetUniformLocation(program, uniform.as_ptr() as *const i8);
     if position < 0 || color < 0 {
         glDeleteProgram(program);
         return Err(());
