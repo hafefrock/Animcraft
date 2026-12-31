@@ -131,6 +131,16 @@ impl RasterImage {
 pub struct LayerId(u64);
 
 impl LayerId {
+    /// Membuat ID dari nilai opaque yang sebelumnya dikembalikan oleh API.
+    /// Nilai nol dicadangkan sebagai handle tidak valid.
+    pub const fn from_raw(value: u64) -> Option<Self> {
+        if value == 0 {
+            None
+        } else {
+            Some(Self(value))
+        }
+    }
+
     pub const fn get(self) -> u64 {
         self.0
     }
