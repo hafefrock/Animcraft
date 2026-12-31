@@ -1,0 +1,6 @@
+{
+  "name": "Animcraft",
+  "description": "Studio animasi 2D-first untuk Android — fondasi proyek, validator metadata kanvas, roadmap resmi, dan kontrak bridge native Kotlin ↔ Rust.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

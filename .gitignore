@@ -1,17 +1,16 @@
-# Rust
-/target/
-**/*.rs.bk
-
-# Android / Gradle
+*.iml
 .gradle/
-**/build/
+build/
+app/build/
 local.properties
 .idea/
-*.iml
-.cxx/
-.externalNativeBuild/
-
-# IDE and OS
 .DS_Store
-Thumbs.db
-*.swp
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+target/
+

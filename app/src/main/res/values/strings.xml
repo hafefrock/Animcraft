@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Animcraft</string>
+    <string name="studio_tagline">Studio animasi 2D-first untuk Android</string>
+    <string name="studio_status_stage">Tahap 0 — Fondasi proyek</string>
+    <string name="studio_banner_desc">Ilustrasi meja cahaya animasi 2D Animcraft dengan kisi registrasi dan keyframe</string>
+
+    <string name="nav_project">Proyek</string>
+    <string name="nav_roadmap">Roadmap</string>
+    <string name="nav_bridge">Bridge</string>
+
+    <string name="format_version_label">Versi Format</string>
+    <string name="format_version_value">v%1$d</string>
+    <string name="architecture_label">Arsitektur</string>
+    <string name="architecture_value">Kotlin · Compose</string>
+    <string name="focus_label">Pendekatan</string>
+    <string name="focus_value">2D-first</string>
+
+    <string name="validator_section_title">Metadata Proyek (ProjectInfo)</string>
+    <string name="validator_section_subtitle">Port langsung aturan validasi dari animcraft-core</string>
+    <string name="field_project_name">Nama proyek</string>
+    <string name="field_project_name_placeholder">Animasi pertama</string>
+    <string name="field_fps">Frame rate (FPS)</string>
+    <string name="field_width">Lebar kanvas (px)</string>
+    <string name="field_height">Tinggi kanvas (px)</string>
+    <string name="preset_label">Preset cepat</string>
+    <string name="preset_fhd">1920×1080</string>
+    <string name="preset_hd">1280×720</string>
+    <string name="preset_square">1080×1080</string>
+    <string name="action_validate">Validasi Metadata</string>
+    <string name="action_reset_sample">Isi Contoh</string>
+    <string name="validation_success_title">Metadata proyek valid</string>
+    <string name="validation_error_title">Validasi gagal</string>
+    <string name="aspect_ratio_label">Rasio aspek</string>
+    <string name="frame_duration_label">Durasi per frame</string>
+    <string name="frame_duration_value">%1$.2f ms</string>
+    <string name="canvas_size_label">Kanvas</string>
+    <string name="canvas_size_value">%1$d × %2$d px</string>
+    <string name="fps_value">%1$d fps</string>
+
+    <string name="error_empty_name">Nama proyek tidak boleh kosong</string>
+    <string name="error_zero_fps">Frame rate harus lebih besar dari nol</string>
+    <string name="error_zero_canvas">Ukuran kanvas harus lebih besar dari nol</string>
+    <string name="error_invalid_number">Masukkan angka bulat non-negatif yang valid</string>
+
+    <string name="self_test_section_title">Uji Inti animcraft-core</string>
+    <string name="self_test_section_subtitle">5 kasus uji bawaan repository terhadap implementasi Kotlin</string>
+    <string name="action_run_tests">Jalankan Uji</string>
+    <string name="test_pass">LULUS</string>
+    <string name="test_fail">GAGAL</string>
+    <string name="test_summary">%1$d / %2$d uji lulus</string>
+
+    <string name="roadmap_title">Roadmap Animcraft</string>
+    <string name="roadmap_subtitle">Urutan resmi Tahap 0 hingga Tahap 15</string>
+    <string name="product_principle_title">Prinsip Produk: 2D-first</string>
+    <string name="product_principle_body">Konten karakter, gambar, rig, timeline, dan komposisi utama adalah 2D. Fitur 3D berperan sebagai latar, objek, kamera, dan lingkungan pendukung produksi 2D.</string>
+    <string name="filter_all">Semua (16)</string>
+    <string name="filter_active">Aktif</string>
+    <string name="filter_planned">Terjadwal</string>
+    <string name="stage_badge">Tahap %1$d</string>
+    <string name="status_active">Tahap aktif</string>
+    <string name="status_planned">Mendatang</string>
+    <string name="criteria_heading">Kriteria utama</string>
+    <string name="dod_title">Definisi selesai</string>
+    <string name="dod_note">Status tidak boleh ditandai selesai hanya karena kode sudah di-commit.</string>
+    <string name="action_close">Tutup</string>
+
+    <string name="bridge_title">Batas Native Android</string>
+    <string name="bridge_subtitle">Tahap 0.3 — kontrak Kotlin ↔ Rust &amp; target ABI</string>
+    <string name="bridge_status_heading">Status Runtime</string>
+    <string name="bridge_status_native">Native JNI aktif (libanimcraft_android.so dimuat)</string>
+    <string name="bridge_status_kotlin">Mode inti Kotlin (libanimcraft_android.so belum dibundel)</string>
+    <string name="bridge_check_action">Cek Versi Format</string>
+    <string name="bridge_last_result">Hasil panggilan terakhir: v%1$d (%2$s)</string>
+    <string name="bridge_source_native">Native JNI</string>
+    <string name="bridge_source_kotlin">Fallback Kotlin</string>
+    <string name="bridge_contract_title">Kontrak Kotlin ↔ Rust</string>
+    <string name="bridge_abi_title">Target ABI Android</string>
+    <string name="bridge_abi_subtitle">API minimum 21 · NDK 27.2.12479018</string>
+    <string name="bridge_limits_title">Batasan &amp; Validasi</string>
+    <string name="bridge_checks_title">Pemeriksaan Host Asli</string>
+    <string name="bridge_copy_symbol">Salin simbol JNI</string>
+    <string name="bridge_symbol_copied">Simbol JNI disalin</string>
+
+    <string name="label_package">Paket Kotlin</string>
+    <string name="label_class">Kelas Kotlin</string>
+    <string name="label_method">Metode Kotlin</string>
+    <string name="label_library">Nama library</string>
+    <string name="label_symbol">Simbol JNI</string>
+    <string name="label_return">Nilai balik</string>
+    <string name="label_target_rust">Target Rust</string>
+    <string name="label_linker">Linker NDK</string>
+</resources>
