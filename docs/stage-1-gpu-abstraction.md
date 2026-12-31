@@ -26,15 +26,15 @@ Status: EGL/OpenGL ES 2.0 dan jalur gambar persegi panjang shader GLES2 telah di
 - Presenter membaca ukuran aktual dari `ANativeWindow` pada setiap frame sehingga resize tercermin pada viewport.
 
 ### Batasan yang masih ada
-- Jalur GLES2 saat ini menggambar satu rectangle solid per pemanggilan JNI; belum mengonsumsi batch `DrawFrame2D`/indeks dari crate renderer.
-- Belum ada IBO batching, texture upload, blending/layer compositing, atau adapter Vulkan.
+- Jalur GLES2 kini menyediakan JNI `nativeRenderBatch` untuk mengunggah vertex berwarna dan indeks lalu menggambar satu batch indexed triangles per frame menggunakan VBO/IBO. Format vertex JNI adalah enam `float` berurutan: `x, y, r, g, b, a`; posisi NDC dan warna 0–1. Indeks dikonversi ke 16-bit agar kompatibel dengan OpenGL ES 2.0 tanpa ekstensi indeks 32-bit.
+- Texture upload, blending/layer compositing, dan adapter Vulkan belum tersedia.
 - Handle presenter harus dipakai secara serial pada thread render dan dihancurkan tepat satu kali. Integrasi Kotlin harus mengatur lifecycle `Surface` dan pemanggilan native pada thread yang sama.
 - JNI baru belum ditambahkan ke `NativeBridge.kt`; kontrak Kotlin akan disambungkan setelah cross-build native lolos.
 - Keberhasilan build tidak membuktikan frame tampil di perangkat; verifikasi perangkat tetap wajib.
 
 ## Kriteria lanjutan
 1. Sambungkan metode JNI ke lifecycle `SurfaceHolder.Callback` atau komponen surface yang setara di Kotlin.
-2. Sambungkan draw-list `DrawFrame2D` ke batch upload vertex/index dan render banyak primitive dalam satu frame.
+2. Sambungkan `NativeBridge.nativeRenderBatch` di Kotlin dan konversi `DrawFrame2D` ke format enam-float/indeks; verifikasi batch di perangkat.
 3. Tambahkan texture upload, blending, dan pengujian render untuk geometri/layer.
 4. Tangani pause/resume, surface recreation, dan thread ownership.
 5. Verifikasi frame tampil di perangkat Android.

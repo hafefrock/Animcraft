@@ -4,7 +4,7 @@
 //! program, and a dynamic vertex buffer. It can clear the surface or draw one
 //! solid rectangle; batched DrawFrame2D submission remains a later step.
 
-use jni::objects::JObject;
+use jni::objects::{JFloatArray, JIntArray, JObject};
 use jni::sys::{jboolean, jfloat, jlong, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
 use std::ffi::{c_void, CString};
@@ -35,6 +35,10 @@ const GL_COMPILE_STATUS: u32 = 0x8B81;
 const GL_LINK_STATUS: u32 = 0x8B82;
 const GL_FLOAT: u32 = 0x1406;
 const GL_TRIANGLE_STRIP: u32 = 0x0005;
+const GL_TRIANGLES: u32 = 0x0004;
+const GL_ELEMENT_ARRAY_BUFFER: u32 = 0x8893;
+const GL_DYNAMIC_DRAW: u32 = 0x88E8;
+const GL_UNSIGNED_SHORT: u32 = 0x1403;
 const GL_ARRAY_BUFFER: u32 = 0x8892;
 const GL_STATIC_DRAW: u32 = 0x88E4;
 
@@ -118,6 +122,7 @@ unsafe extern "C" {
     fn glBindBuffer(target: u32, buffer: u32);
     fn glBufferData(target: u32, size: isize, data: *const c_void, usage: u32);
     fn glDeleteBuffers(count: i32, buffers: *const u32);
+    fn glDrawElements(mode: u32, count: i32, kind: u32, indices: *const c_void);
 }
 
 unsafe fn compile_shader(kind: u32, source: &str) -> Result<u32, ()> {
@@ -180,6 +185,50 @@ unsafe fn create_solid_program() -> Result<(u32, u32, i32), ()> {
     }
     Ok((program, position as u32, color))
 }
+
+unsafe fn create_vertex_color_program() -> Result<(u32, u32, u32), ()> {
+    let vertex = compile_shader(
+        GL_VERTEX_SHADER,
+        "attribute vec2 a_position; attribute vec4 a_color; varying vec4 v_color; void main() { gl_Position = vec4(a_position, 0.0, 1.0); v_color = a_color; }",
+    )?;
+    let fragment = match compile_shader(
+        GL_FRAGMENT_SHADER,
+        "precision mediump float; varying vec4 v_color; void main() { gl_FragColor = v_color; }",
+    ) {
+        Ok(shader) => shader,
+        Err(error) => {
+            glDeleteShader(vertex);
+            return Err(error);
+        }
+    };
+    let program = glCreateProgram();
+    if program == 0 {
+        glDeleteShader(vertex);
+        glDeleteShader(fragment);
+        return Err(());
+    }
+    glAttachShader(program, vertex);
+    glAttachShader(program, fragment);
+    glLinkProgram(program);
+    glDeleteShader(vertex);
+    glDeleteShader(fragment);
+    let mut status = 0;
+    glGetProgramiv(program, GL_LINK_STATUS, &mut status);
+    if status == 0 {
+        glDeleteProgram(program);
+        return Err(());
+    }
+    let position_name = CString::new("a_position").map_err(|_| ())?;
+    let color_name = CString::new("a_color").map_err(|_| ())?;
+    let position = glGetAttribLocation(program, position_name.as_ptr() as *const i8);
+    let color = glGetAttribLocation(program, color_name.as_ptr() as *const i8);
+    if position < 0 || color < 0 {
+        glDeleteProgram(program);
+        return Err(());
+    }
+    Ok((program, position as u32, color as u32))
+}
+
 struct AndroidGlesSurface {
     window: *mut c_void,
     display: EGLDisplay,
@@ -189,6 +238,10 @@ struct AndroidGlesSurface {
     position_attribute: u32,
     color_uniform: i32,
     vertex_buffer: u32,
+    batch_program: u32,
+    batch_position_attribute: u32,
+    batch_color_attribute: u32,
+    index_buffer: u32,
 }
 
 impl AndroidGlesSurface {
@@ -288,6 +341,33 @@ impl AndroidGlesSurface {
             ANativeWindow_release(window);
             return Err(());
         }
+        let (batch_program, batch_position_attribute, batch_color_attribute) =
+            match create_vertex_color_program() {
+                Ok(values) => values,
+                Err(()) => {
+                    glDeleteBuffers(1, &vertex_buffer);
+                    glDeleteProgram(program);
+                    eglMakeCurrent(display, ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
+                    eglDestroySurface(display, surface);
+                    eglDestroyContext(display, context);
+                    eglTerminate(display);
+                    ANativeWindow_release(window);
+                    return Err(());
+                }
+            };
+        let mut index_buffer = 0;
+        glGenBuffers(1, &mut index_buffer);
+        if index_buffer == 0 {
+            glDeleteProgram(batch_program);
+            glDeleteBuffers(1, &vertex_buffer);
+            glDeleteProgram(program);
+            eglMakeCurrent(display, ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
+            eglDestroySurface(display, surface);
+            eglDestroyContext(display, context);
+            eglTerminate(display);
+            ANativeWindow_release(window);
+            return Err(());
+        }
         Ok(Self {
             window,
             display,
@@ -297,6 +377,10 @@ impl AndroidGlesSurface {
             position_attribute,
             color_uniform,
             vertex_buffer,
+            batch_program,
+            batch_position_attribute,
+            batch_color_attribute,
+            index_buffer,
         })
     }
 
@@ -313,6 +397,75 @@ impl AndroidGlesSurface {
             glViewport(0, 0, width, height);
             glClearColor(red, green, blue, alpha);
             glClear(GL_COLOR_BUFFER_BIT);
+            eglSwapBuffers(self.display, self.surface) != 0
+        }
+    }
+
+
+    fn present_batch(&mut self, packed_vertices: &[f32], indices: &[u16]) -> bool {
+        let sw = unsafe { ANativeWindow_getWidth(self.window) };
+        let sh = unsafe { ANativeWindow_getHeight(self.window) };
+        if sw <= 0 || sh <= 0 || indices.is_empty() || indices.len() % 3 != 0 {
+            return false;
+        }
+        if packed_vertices.is_empty()
+            || packed_vertices.len() % 6 != 0
+            || packed_vertices.len() / 6 > u16::MAX as usize
+            || indices.len() > i32::MAX as usize
+        {
+            return false;
+        }
+        unsafe {
+            if eglMakeCurrent(self.display, self.surface, self.surface, self.context) == 0 {
+                return false;
+            }
+            glViewport(0, 0, sw, sh);
+            glClearColor(0.0, 0.0, 0.0, 0.0);
+            glClear(GL_COLOR_BUFFER_BIT);
+            glUseProgram(self.batch_program);
+            glBindBuffer(GL_ARRAY_BUFFER, self.vertex_buffer);
+            glBufferData(
+                GL_ARRAY_BUFFER,
+                std::mem::size_of_val(packed_vertices) as isize,
+                packed_vertices.as_ptr().cast(),
+                GL_DYNAMIC_DRAW,
+            );
+            let stride = (6 * std::mem::size_of::<f32>()) as i32;
+            glEnableVertexAttribArray(self.batch_position_attribute);
+            glVertexAttribPointer(
+                self.batch_position_attribute,
+                2,
+                GL_FLOAT,
+                0,
+                stride,
+                ptr::null(),
+            );
+            glEnableVertexAttribArray(self.batch_color_attribute);
+            glVertexAttribPointer(
+                self.batch_color_attribute,
+                4,
+                GL_FLOAT,
+                0,
+                stride,
+                (2 * std::mem::size_of::<f32>()) as *const c_void,
+            );
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, self.index_buffer);
+            glBufferData(
+                GL_ELEMENT_ARRAY_BUFFER,
+                std::mem::size_of_val(indices) as isize,
+                indices.as_ptr().cast(),
+                GL_DYNAMIC_DRAW,
+            );
+            glDrawElements(
+                GL_TRIANGLES,
+                indices.len() as i32,
+                GL_UNSIGNED_SHORT,
+                ptr::null(),
+            );
+            glDisableVertexAttribArray(self.batch_position_attribute);
+            glDisableVertexAttribArray(self.batch_color_attribute);
+            glBindBuffer(GL_ARRAY_BUFFER, 0);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
             eglSwapBuffers(self.display, self.surface) != 0
         }
     }
@@ -358,7 +511,9 @@ impl Drop for AndroidGlesSurface {
     fn drop(&mut self) {
         unsafe {
             eglMakeCurrent(self.display, self.surface, self.surface, self.context);
+            glDeleteBuffers(1, &self.index_buffer);
             glDeleteBuffers(1, &self.vertex_buffer);
+            glDeleteProgram(self.batch_program);
             glDeleteProgram(self.program);
             eglMakeCurrent(
                 self.display,
@@ -427,6 +582,68 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeDestroyGlesSurf
         unsafe {
             drop(Box::from_raw(handle as *mut AndroidGlesSurface));
         }
+    }
+}
+
+
+/// Submit one indexed 2D batch. Each vertex contains x, y, r, g, b, a;
+/// positions use NDC and color channels are normalized to [0, 1].
+#[no_mangle]
+pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRenderBatch(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    handle: jlong,
+    vertices: JFloatArray<'_>,
+    indices: JIntArray<'_>,
+) -> jboolean {
+    if handle == 0 {
+        return JNI_FALSE;
+    }
+    let vertex_len = match env.get_array_length(&vertices) {
+        Ok(length) => length as usize,
+        Err(_) => return JNI_FALSE,
+    };
+    let index_len = match env.get_array_length(&indices) {
+        Ok(length) => length as usize,
+        Err(_) => return JNI_FALSE,
+    };
+    if vertex_len == 0
+        || vertex_len % 6 != 0
+        || vertex_len / 6 > u16::MAX as usize
+        || index_len == 0
+        || index_len % 3 != 0
+        || index_len > i32::MAX as usize
+    {
+        return JNI_FALSE;
+    }
+    let mut packed_vertices = vec![0.0_f32; vertex_len];
+    let mut raw_indices = vec![0_i32; index_len];
+    if env.get_float_array_region(&vertices, 0, &mut packed_vertices).is_err()
+        || env.get_int_array_region(&indices, 0, &mut raw_indices).is_err()
+    {
+        return JNI_FALSE;
+    }
+    if packed_vertices.iter().any(|value| !value.is_finite()) {
+        return JNI_FALSE;
+    }
+    let vertex_count = vertex_len / 6;
+    let mut gpu_indices = Vec::with_capacity(index_len);
+    for index in raw_indices {
+        if index < 0 || index as usize >= vertex_count {
+            return JNI_FALSE;
+        }
+        gpu_indices.push(index as u16);
+    }
+    for vertex in packed_vertices.chunks_exact_mut(6) {
+        for channel in &mut vertex[2..6] {
+            *channel = channel.clamp(0.0, 1.0);
+        }
+    }
+    let renderer = unsafe { &mut *(handle as *mut AndroidGlesSurface) };
+    if renderer.present_batch(&packed_vertices, &gpu_indices) {
+        JNI_TRUE
+    } else {
+        JNI_FALSE
     }
 }
 

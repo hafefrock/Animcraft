@@ -12,4 +12,5 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 animcraft-core = { path = "../animcraft-core" }
+animcraft-renderer = { path = "../animcraft-renderer" }
 jni = "0.21.1"
