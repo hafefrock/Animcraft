@@ -32,7 +32,11 @@ impl SurfaceConfig {
         if width == 0 || height == 0 {
             return Err(BackendError::InvalidSurfaceSize);
         }
-        Ok(Self { width, height, format })
+        Ok(Self {
+            width,
+            height,
+            format,
+        })
     }
 }
 
@@ -72,8 +76,8 @@ mod tests {
 
     #[test]
     fn menerima_surface_berukuran_valid() {
-        let surface = SurfaceConfig::new(1920, 1080, SurfaceFormat::Rgba8Unorm)
-            .expect("surface valid");
+        let surface =
+            SurfaceConfig::new(1920, 1080, SurfaceFormat::Rgba8Unorm).expect("surface valid");
         assert_eq!(surface.width, 1920);
         assert_eq!(surface.height, 1080);
     }

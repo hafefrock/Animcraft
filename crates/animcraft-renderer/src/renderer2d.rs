@@ -84,27 +84,33 @@ impl Renderer2D {
             return Err("Geometri persegi panjang tidak valid");
         }
 
-        let base = u32::try_from(self.vertices.len())
-            .map_err(|_| "Jumlah vertex melebihi batas")?;
+        let base =
+            u32::try_from(self.vertices.len()).map_err(|_| "Jumlah vertex melebihi batas")?;
         let left = (2.0 * rect.x / self.viewport_width as f32) - 1.0;
         let right = (2.0 * (rect.x + rect.width) / self.viewport_width as f32) - 1.0;
         let top = 1.0 - (2.0 * rect.y / self.viewport_height as f32);
         let bottom = 1.0 - (2.0 * (rect.y + rect.height) / self.viewport_height as f32);
 
         self.vertices.extend([
-            Vertex2D { position: [left, top], color },
-            Vertex2D { position: [right, top], color },
-            Vertex2D { position: [right, bottom], color },
-            Vertex2D { position: [left, bottom], color },
+            Vertex2D {
+                position: [left, top],
+                color,
+            },
+            Vertex2D {
+                position: [right, top],
+                color,
+            },
+            Vertex2D {
+                position: [right, bottom],
+                color,
+            },
+            Vertex2D {
+                position: [left, bottom],
+                color,
+            },
         ]);
-        self.indices.extend([
-            base,
-            base + 1,
-            base + 2,
-            base,
-            base + 2,
-            base + 3,
-        ]);
+        self.indices
+            .extend([base, base + 1, base + 2, base, base + 2, base + 3]);
         Ok(())
     }
 
@@ -127,7 +133,12 @@ mod tests {
         let mut renderer = Renderer2D::new(100, 100).expect("viewport valid");
         renderer
             .fill_rect(
-                Rect { x: 25.0, y: 25.0, width: 50.0, height: 50.0 },
+                Rect {
+                    x: 25.0,
+                    y: 25.0,
+                    width: 50.0,
+                    height: 50.0,
+                },
                 Color::WHITE,
             )
             .expect("rectangle valid");
@@ -144,7 +155,12 @@ mod tests {
         let mut renderer = Renderer2D::new(100, 100).expect("viewport valid");
         assert_eq!(
             renderer.fill_rect(
-                Rect { x: 0.0, y: 0.0, width: 0.0, height: 10.0 },
+                Rect {
+                    x: 0.0,
+                    y: 0.0,
+                    width: 0.0,
+                    height: 10.0
+                },
                 Color::BLACK,
             ),
             Err("Geometri persegi panjang tidak valid")
