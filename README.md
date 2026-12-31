@@ -19,6 +19,10 @@ Studio animasi **2D-first** untuk Android, dengan mesin inti Rust dan kerangka a
 
 Renderer Skia masih dievaluasi sebagai kandidat dan belum menggantikan GLES2. Evaluasi SVG dan media tersedia di [dokumen teknologi rendering/SVG/media](docs/technology-evaluation-rendering-svg-media.md). Evaluasi JavaScript runtime dan extension API tersedia di [dokumen arsitektur JavaScript](docs/javascript-runtime-extension-architecture.md). QuickJS-NG melalui rquickjs dan Boa masih kandidat prototype; belum ada engine JavaScript yang ditambahkan.
 
+## Panduan AI dan Kontributor
+
+Panduan melanjutkan pengembangan dengan Claude AI tersedia di [`CLAUDE.md`](CLAUDE.md). Dokumen tersebut menjelaskan arsitektur yang wajib dipertahankan, status tahap, aturan perubahan, gerbang pengujian, dan prioritas berikutnya.
+
 ## Pengembangan & Pengujian
 
 Ikuti tahapan pada [ROADMAP.md](ROADMAP.md) secara berurutan. Jangan menandai tahap selesai sebelum kriteria otomatis dan verifikasi perangkat yang relevan terpenuhi.
