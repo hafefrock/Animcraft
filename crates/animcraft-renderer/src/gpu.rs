@@ -88,12 +88,9 @@ pub fn select_backend(
     preference: GpuBackendPreference,
 ) -> Result<GpuCapabilities, BackendError> {
     let supports = |kind| {
-        available
-            .iter()
-            .copied()
-            .find(|capabilities| {
-                capabilities.backend == kind && capabilities.supports_animcraft_2d()
-            })
+        available.iter().copied().find(|capabilities| {
+            capabilities.backend == kind && capabilities.supports_animcraft_2d()
+        })
     };
 
     match preference {
