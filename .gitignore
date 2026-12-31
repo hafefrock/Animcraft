@@ -1,0 +1,17 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Android / Gradle
+.gradle/
+**/build/
+local.properties
+.idea/
+*.iml
+.cxx/
+.externalNativeBuild/
+
+# IDE and OS
+.DS_Store
+Thumbs.db
+*.swp
