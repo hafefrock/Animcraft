@@ -300,7 +300,10 @@ class NativeBridge(
             "Java_com_animcraft_app_NativeBridge_nativeRenderBatch",
             "Java_com_animcraft_app_NativeBridge_nativeUploadTextureRgba8",
             "Java_com_animcraft_app_NativeBridge_nativeRenderTexture",
-            "Java_com_animcraft_app_NativeBridge_nativeDestroyGlesSurface",
+            "Java_com_animcraft_app_NativeBridge_nativeDestroyGlesSurface"
+        )
+
+        val RASTER_JNI_SYMBOLS: List<String> = listOf(
             "Java_com_animcraft_app_NativeBridge_nativeCreateRasterDocument",
             "Java_com_animcraft_app_NativeBridge_nativeDestroyRasterDocument",
             "Java_com_animcraft_app_NativeBridge_nativeRasterAddLayer",
