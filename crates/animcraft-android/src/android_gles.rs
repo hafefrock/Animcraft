@@ -2,8 +2,9 @@
 //!
 //! This module owns the ANativeWindow reference, EGL objects, a GLES2 shader
 //! program, and a dynamic vertex buffer. It can clear the surface or draw one
-//! solid rectangle; batched DrawFrame2D submission remains a later step.
+//! solid rectangle or a validated indexed DrawFrame2D batch.
 
+use animcraft_renderer::renderer2d::{Color, DrawFrame2D, Vertex2D};
 use jni::objects::{JFloatArray, JIntArray, JObject};
 use jni::sys::{jboolean, jfloat, jlong, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
@@ -584,6 +585,41 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeDestroyGlesSurf
     }
 }
 
+/// Validates JNI batch geometry through the backend-neutral renderer contract.
+fn validate_draw_frame_batch(
+    packed_vertices: &[f32],
+    raw_indices: &[i32],
+    viewport_width: u32,
+    viewport_height: u32,
+) -> bool {
+    if packed_vertices.is_empty() || packed_vertices.len() % 6 != 0 {
+        return false;
+    }
+    let vertices = packed_vertices
+        .chunks_exact(6)
+        .map(|vertex| Vertex2D {
+            position: [vertex[0], vertex[1]],
+            color: Color::WHITE,
+        })
+        .collect();
+    let indices = match raw_indices
+        .iter()
+        .map(|index| u32::try_from(*index))
+        .collect::<Result<Vec<_>, _>>()
+    {
+        Ok(indices) => indices,
+        Err(_) => return false,
+    };
+    DrawFrame2D {
+        viewport_width,
+        viewport_height,
+        vertices,
+        indices,
+    }
+    .validate()
+    .is_ok()
+}
+
 /// Submit one indexed 2D batch. Each vertex contains x, y, r, g, b, a;
 /// positions use NDC and color channels are normalized to [0, 1].
 #[no_mangle]
@@ -628,6 +664,20 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRenderBatch(
     if packed_vertices.iter().any(|value| !value.is_finite()) {
         return JNI_FALSE;
     }
+    let renderer = unsafe { &mut *(handle as *mut AndroidGlesSurface) };
+    let viewport_width = unsafe { ANativeWindow_getWidth(renderer.window) };
+    let viewport_height = unsafe { ANativeWindow_getHeight(renderer.window) };
+    if viewport_width <= 0
+        || viewport_height <= 0
+        || !validate_draw_frame_batch(
+            &packed_vertices,
+            &raw_indices,
+            viewport_width as u32,
+            viewport_height as u32,
+        )
+    {
+        return JNI_FALSE;
+    }
     let vertex_count = vertex_len / 6;
     let mut gpu_indices = Vec::with_capacity(index_len);
     for index in raw_indices {
@@ -641,7 +691,6 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRenderBatch(
             *channel = channel.clamp(0.0, 1.0);
         }
     }
-    let renderer = unsafe { &mut *(handle as *mut AndroidGlesSurface) };
     if renderer.present_batch(&packed_vertices, &gpu_indices) {
         JNI_TRUE
     } else {
