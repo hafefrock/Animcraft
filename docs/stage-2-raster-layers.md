@@ -24,6 +24,7 @@ Implementasi fondasi core dimulai. API ini masih berupa model data Rust dan belu
 - Stroke menginterpolasi titik awal dan akhir untuk menghindari celah.
 - Koordinat stroke memakai ruang piksel dengan origin kiri atas.
 - Piksel brush dikompositkan dengan source-over untuk RGBA non-premultiplied.
+- `Brush::eraser` dan `Brush::eraser_with_strength` mengurangi alpha tujuan; penghapusan tetap tercatat dalam `StrokeCommand` sehingga dapat di-undo/redo.
 - `draw_stroke` mengembalikan `StrokeCommand` berisi perubahan piksel sebelum/sesudah, bukan salinan seluruh gambar.
 
 ## Undo/redo
@@ -43,10 +44,10 @@ Implementasi fondasi core dimulai. API ini masih berupa model data Rust dan belu
 ## Batasan saat ini
 
 - Compositing dasar seluruh layer RGBA8 tersedia dengan urutan bawah-ke-atas serta dukungan visibility dan opacity.
-- Belum ada brush texture, pressure/tilt stylus, smoothing lanjutan, selection, eraser khusus, atau fill tool.
+- Belum ada brush texture, pressure/tilt stylus, smoothing lanjutan, selection, atau fill tool.
 - Undo/redo saat ini mencakup perubahan piksel pada satu `RasterImage`; operasi layer dan metadata belum masuk command history.
 - Model raster belum terhubung ke JNI, GLES2 texture upload, penyimpanan proyek, atau UI Android.
-- Belum ada verifikasi kinerja untuk kanvas resolusi besar.
+- Loop compositing sudah memakai iterasi buffer RGBA8 langsung untuk mengurangi overhead akses piksel; benchmark dan verifikasi kinerja kanvas resolusi besar belum dilakukan.
 
 ## Validasi
 
