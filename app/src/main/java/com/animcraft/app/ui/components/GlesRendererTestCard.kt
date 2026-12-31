@@ -339,6 +339,10 @@ fun GlesRendererTestCard() {
                 }
             }
 
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            RasterDocumentTestControls(host = host)
+
             Text(
                 text = stringResource(R.string.gles_device_verification_note),
                 style = MaterialTheme.typography.bodySmall,
