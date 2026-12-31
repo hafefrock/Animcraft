@@ -33,6 +33,7 @@ const EGL_WINDOW_BIT: EGLint = 0x0004;
 const EGL_RENDERABLE_TYPE: EGLint = 0x3040;
 const EGL_OPENGL_ES2_BIT: EGLint = 0x0004;
 const EGL_CONTEXT_CLIENT_VERSION: EGLint = 0x3098;
+const EGL_CONTEXT_LOST: EGLint = 0x300E;
 
 const GL_COLOR_BUFFER_BIT: u32 = 0x00004000;
 const GL_BLEND: u32 = 0x0BE2;
@@ -421,6 +422,7 @@ struct AndroidGlesSurface {
     texture_sampler_uniform: i32,
     texture_id: u32,
     texture_uploaded: bool,
+    context_lost: bool,
 }
 
 impl AndroidGlesSurface {
@@ -601,7 +603,40 @@ impl AndroidGlesSurface {
             texture_sampler_uniform,
             texture_id,
             texture_uploaded: false,
+            context_lost: false,
         })
+    }
+
+    fn make_current(&mut self) -> bool {
+        if self.context_lost {
+            return false;
+        }
+        unsafe {
+            if eglMakeCurrent(self.display, self.surface, self.surface, self.context) != 0 {
+                true
+            } else {
+                if eglGetError() == EGL_CONTEXT_LOST {
+                    self.context_lost = true;
+                }
+                false
+            }
+        }
+    }
+
+    fn swap_buffers(&mut self) -> bool {
+        if self.context_lost {
+            return false;
+        }
+        unsafe {
+            if eglSwapBuffers(self.display, self.surface) != 0 {
+                true
+            } else {
+                if eglGetError() == EGL_CONTEXT_LOST {
+                    self.context_lost = true;
+                }
+                false
+            }
+        }
     }
 
     fn upload_texture_rgba8(&mut self, texture: &TextureData) -> bool {
@@ -613,7 +648,7 @@ impl AndroidGlesSurface {
             Ok(v) => v,
             Err(_) => return false,
         };
-        if unsafe { eglMakeCurrent(self.display, self.surface, self.surface, self.context) } == 0 {
+        if !self.make_current() {
             return false;
         }
         unsafe {
@@ -685,7 +720,7 @@ impl AndroidGlesSurface {
             0.0,
         ];
         unsafe {
-            if eglMakeCurrent(self.display, self.surface, self.surface, self.context) == 0 {
+            if !self.make_current() {
                 return false;
             }
             glViewport(0, 0, sw, sh);
@@ -734,7 +769,7 @@ impl AndroidGlesSurface {
             glBindTexture(GL_TEXTURE_2D, 0);
             glBindBuffer(GL_ARRAY_BUFFER, 0);
             glDisable(GL_BLEND);
-            eglSwapBuffers(self.display, self.surface) != 0
+            self.swap_buffers()
         }
     }
 
@@ -745,13 +780,13 @@ impl AndroidGlesSurface {
             return false;
         }
         unsafe {
-            if eglMakeCurrent(self.display, self.surface, self.surface, self.context) == 0 {
+            if !self.make_current() {
                 return false;
             }
             glViewport(0, 0, width, height);
             glClearColor(red, green, blue, alpha);
             glClear(GL_COLOR_BUFFER_BIT);
-            eglSwapBuffers(self.display, self.surface) != 0
+            self.swap_buffers()
         }
     }
 
@@ -769,7 +804,7 @@ impl AndroidGlesSurface {
             return false;
         }
         unsafe {
-            if eglMakeCurrent(self.display, self.surface, self.surface, self.context) == 0 {
+            if !self.make_current() {
                 return false;
             }
             glViewport(0, 0, sw, sh);
@@ -828,7 +863,7 @@ impl AndroidGlesSurface {
             glDisable(GL_BLEND);
             glBindBuffer(GL_ARRAY_BUFFER, 0);
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-            eglSwapBuffers(self.display, self.surface) != 0
+            self.swap_buffers()
         }
     }
 
@@ -844,7 +879,7 @@ impl AndroidGlesSurface {
         let bottom = 1.0 - (y + height) * 2.0;
         let vertices: [f32; 8] = [left, bottom, right, bottom, left, top, right, top];
         unsafe {
-            if eglMakeCurrent(self.display, self.surface, self.surface, self.context) == 0 {
+            if !self.make_current() {
                 return false;
             }
             glViewport(0, 0, sw, sh);
@@ -873,7 +908,7 @@ impl AndroidGlesSurface {
             glDisableVertexAttribArray(self.position_attribute);
             glDisable(GL_BLEND);
             glBindBuffer(GL_ARRAY_BUFFER, 0);
-            eglSwapBuffers(self.display, self.surface) != 0
+            self.swap_buffers()
         }
     }
 }
