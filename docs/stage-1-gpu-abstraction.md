@@ -35,9 +35,12 @@ Status: EGL/OpenGL ES 2.0, rectangle shader, indexed batch, upload tekstur RGBA8
 
 ### Batasan yang masih ada
 - Upload dan sampling tekstur belum diverifikasi secara visual pada perangkat Android.
-- Pemeriksaan error GL dan batas maksimum ukuran tekstur pada jalur upload sudah diperkuat; validasi ini tetap perlu diuji pada perangkat nyata, termasuk setelah context recreation.
+- Jalur upload membuang error GL lama secara terbatas, memeriksa query batas maksimum tekstur, memeriksa error setelah upload, dan membatalkan status tekstur valid ketika operasi gagal.
+- Saat presenter dihancurkan, objek GL hanya dihapus jika context berhasil dibuat current. Jika context sudah tidak dapat dibuat current, EGL surface/context tetap dihancurkan dan referensi ANativeWindow dilepas; pelepasan context menjadi mekanisme pembersihan resource GL yang tersisa.
+- Pemulihan context loss secara in-place belum tersedia. Kontrak aman saat ini adalah menghentikan pemakaian handle lama, menghancurkan presenter, lalu membuat presenter baru dari Surface yang valid.
 - Layer compositing penuh dan adapter Vulkan belum tersedia.
-- Handle presenter harus dipakai secara serial pada thread render dan dihancurkan tepat satu kali.
+- Handle presenter harus dipakai secara serial pada satu thread render dan dihancurkan tepat satu kali. Jangan menggunakan handle setelah `nativeDestroyGlesSurface`.
+- Pause/resume atau pergantian Surface harus menghentikan render pada handle lama, menghancurkannya, lalu membuat handle baru saat Surface baru tersedia. Pemanggil Kotlin wajib menjamin urutan ini; kontrak JNI belum dihubungkan ke lifecycle Kotlin.
 - JNI baru belum ditambahkan ke `NativeBridge.kt`; integrasi Kotlin untuk surface, batch, dan tekstur belum dilakukan.
 - Keberhasilan build tidak membuktikan frame tampil di perangkat; verifikasi perangkat tetap wajib.
 
@@ -55,10 +58,10 @@ Status: tipe data tekstur RGBA8 backend-neutral beserta jalur upload/sampling GL
 
 ## Kriteria lanjutan
 
-1. Perkuat error handling GL, validasi ukuran maksimum tekstur, dan lifecycle resource/context.
+1. Penanganan error upload GL, validasi ukuran maksimum tekstur, dan pembersihan resource ketika context tidak dapat dibuat current telah diperkuat pada sisi native.
 2. Sambungkan metode JNI ke lifecycle `SurfaceHolder.Callback` atau komponen surface setara di Kotlin; integrasi Kotlin dilakukan pada tahap yang dikoordinasikan terpisah.
 3. Sambungkan dan verifikasi batch serta texture rendering pada perangkat Android.
-4. Tangani pause/resume, surface recreation, context loss, dan thread ownership.
+4. Uji pause/resume, surface recreation, context loss, dan thread ownership. Strategi pemulihan yang didukung saat ini adalah destroy lalu create presenter baru, bukan pemulihan context in-place.
 5. Verifikasi frame dan tekstur tampil benar pada perangkat Android nyata.
 6. Evaluasi Skia sebagai kandidat renderer 2D tanpa menghapus jalur GLES2 sebelum prototype ARM64/ARM32, benchmark, dan uji perangkat berhasil.
 
