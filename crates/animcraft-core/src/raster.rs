@@ -1,0 +1,368 @@
+//! Model gambar raster RGBA8 dan susunan layer 2D yang independen dari platform.
+
+/// Satu piksel dalam urutan kanal merah, hijau, biru, alfa.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Rgba8 {
+    pub r: u8,
+    pub g: u8,
+    pub b: u8,
+    pub a: u8,
+}
+
+impl Rgba8 {
+    pub const TRANSPARENT: Self = Self::rgba(0, 0, 0, 0);
+
+    pub const fn rgba(r: u8, g: u8, b: u8, a: u8) -> Self {
+        Self { r, g, b, a }
+    }
+}
+
+/// Kesalahan saat membuat atau mengakses gambar raster.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RasterImageError {
+    ZeroDimension,
+    SizeOverflow,
+    PixelOutOfBounds,
+    BufferLengthMismatch,
+}
+
+/// Buffer gambar RGBA8 dengan baris disimpan dari atas ke bawah.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RasterImage {
+    width: u32,
+    height: u32,
+    pixels: Vec<u8>,
+}
+
+impl RasterImage {
+    pub fn new(width: u32, height: u32, fill: Rgba8) -> Result<Self, RasterImageError> {
+        if width == 0 || height == 0 {
+            return Err(RasterImageError::ZeroDimension);
+        }
+
+        let byte_len = Self::expected_byte_len(width, height)?;
+        let mut pixels = vec![0; byte_len];
+        for pixel in pixels.chunks_exact_mut(4) {
+            pixel.copy_from_slice(&[fill.r, fill.g, fill.b, fill.a]);
+        }
+
+        Ok(Self { width, height, pixels })
+    }
+
+    pub fn from_rgba8(
+        width: u32,
+        height: u32,
+        pixels: Vec<u8>,
+    ) -> Result<Self, RasterImageError> {
+        let expected = Self::expected_byte_len(width, height)?;
+        if pixels.len() != expected {
+            return Err(RasterImageError::BufferLengthMismatch);
+        }
+        Ok(Self { width, height, pixels })
+    }
+
+    fn expected_byte_len(width: u32, height: u32) -> Result<usize, RasterImageError> {
+        if width == 0 || height == 0 {
+            return Err(RasterImageError::ZeroDimension);
+        }
+        usize::try_from(width)
+            .ok()
+            .and_then(|w| usize::try_from(height).ok().and_then(|h| w.checked_mul(h)))
+            .and_then(|count| count.checked_mul(4))
+            .ok_or(RasterImageError::SizeOverflow)
+    }
+
+    pub const fn width(&self) -> u32 {
+        self.width
+    }
+
+    pub const fn height(&self) -> u32 {
+        self.height
+    }
+
+    pub fn pixels(&self) -> &[u8] {
+        &self.pixels
+    }
+
+    pub fn into_pixels(self) -> Vec<u8> {
+        self.pixels
+    }
+
+    pub fn pixel(&self, x: u32, y: u32) -> Result<Rgba8, RasterImageError> {
+        let offset = self.pixel_offset(x, y)?;
+        Ok(Rgba8::rgba(
+            self.pixels[offset],
+            self.pixels[offset + 1],
+            self.pixels[offset + 2],
+            self.pixels[offset + 3],
+        ))
+    }
+
+    pub fn set_pixel(
+        &mut self,
+        x: u32,
+        y: u32,
+        color: Rgba8,
+    ) -> Result<(), RasterImageError> {
+        let offset = self.pixel_offset(x, y)?;
+        self.pixels[offset..offset + 4]
+            .copy_from_slice(&[color.r, color.g, color.b, color.a]);
+        Ok(())
+    }
+
+    fn pixel_offset(&self, x: u32, y: u32) -> Result<usize, RasterImageError> {
+        if x >= self.width || y >= self.height {
+            return Err(RasterImageError::PixelOutOfBounds);
+        }
+        let row = usize::try_from(y).map_err(|_| RasterImageError::SizeOverflow)?;
+        let column = usize::try_from(x).map_err(|_| RasterImageError::SizeOverflow)?;
+        row.checked_mul(self.width as usize)
+            .and_then(|index| index.checked_add(column))
+            .and_then(|index| index.checked_mul(4))
+            .ok_or(RasterImageError::SizeOverflow)
+    }
+}
+
+/// Identitas stabil layer selama hidupnya di dalam satu LayerStack.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct LayerId(u64);
+
+impl LayerId {
+    pub const fn get(self) -> u64 {
+        self.0
+    }
+}
+
+/// Satu layer raster dengan properti tampilan dan buffer piksel sendiri.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RasterLayer {
+    id: LayerId,
+    name: String,
+    visible: bool,
+    opacity: u8,
+    image: RasterImage,
+}
+
+impl RasterLayer {
+    pub const fn id(&self) -> LayerId {
+        self.id
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn set_name(&mut self, name: impl Into<String>) {
+        self.name = name.into();
+    }
+
+    pub const fn is_visible(&self) -> bool {
+        self.visible
+    }
+
+    pub fn set_visible(&mut self, visible: bool) {
+        self.visible = visible;
+    }
+
+    pub const fn opacity(&self) -> u8 {
+        self.opacity
+    }
+
+    pub fn set_opacity(&mut self, opacity: u8) {
+        self.opacity = opacity;
+    }
+
+    pub fn image(&self) -> &RasterImage {
+        &self.image
+    }
+
+    pub fn image_mut(&mut self) -> &mut RasterImage {
+        &mut self.image
+    }
+}
+
+/// Susunan layer raster; indeks nol adalah layer paling bawah.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LayerStack {
+    width: u32,
+    height: u32,
+    layers: Vec<RasterLayer>,
+    next_id: u64,
+}
+
+/// Kesalahan operasi pada susunan layer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LayerStackError {
+    InvalidIndex,
+    LayerIdExhausted,
+}
+
+impl LayerStack {
+    pub fn new(width: u32, height: u32) -> Result<Self, RasterImageError> {
+        // Validasi ukuran sebelum stack dibuat.
+        RasterImage::expected_byte_len(width, height)?;
+        Ok(Self {
+            width,
+            height,
+            layers: Vec::new(),
+            next_id: 1,
+        })
+    }
+
+    pub const fn width(&self) -> u32 {
+        self.width
+    }
+
+    pub const fn height(&self) -> u32 {
+        self.height
+    }
+
+    pub fn layers(&self) -> &[RasterLayer] {
+        &self.layers
+    }
+
+    pub fn layer(&self, id: LayerId) -> Option<&RasterLayer> {
+        self.layers.iter().find(|layer| layer.id == id)
+    }
+
+    pub fn layer_mut(&mut self, id: LayerId) -> Option<&mut RasterLayer> {
+        self.layers.iter_mut().find(|layer| layer.id == id)
+    }
+
+    pub fn add_layer(
+        &mut self,
+        name: impl Into<String>,
+    ) -> Result<LayerId, LayerStackError> {
+        let id = LayerId(self.next_id);
+        self.next_id = self
+            .next_id
+            .checked_add(1)
+            .ok_or(LayerStackError::LayerIdExhausted)?;
+
+        let image = RasterImage::new(self.width, self.height, Rgba8::TRANSPARENT)
+            .expect("ukuran stack sudah divalidasi saat konstruksi");
+        self.layers.push(RasterLayer {
+            id,
+            name: name.into(),
+            visible: true,
+            opacity: u8::MAX,
+            image,
+        });
+        Ok(id)
+    }
+
+    pub fn remove_layer(&mut self, id: LayerId) -> Option<RasterLayer> {
+        let index = self.layers.iter().position(|layer| layer.id == id)?;
+        Some(self.layers.remove(index))
+    }
+
+    pub fn move_layer(
+        &mut self,
+        id: LayerId,
+        target_index: usize,
+    ) -> Result<(), LayerStackError> {
+        if target_index >= self.layers.len() {
+            return Err(LayerStackError::InvalidIndex);
+        }
+        let current_index = self
+            .layers
+            .iter()
+            .position(|layer| layer.id == id)
+            .ok_or(LayerStackError::InvalidIndex)?;
+        let layer = self.layers.remove(current_index);
+        self.layers.insert(target_index, layer);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn membuat_gambar_rgba8_transparan() {
+        let image = RasterImage::new(2, 2, Rgba8::TRANSPARENT).expect("gambar valid");
+        assert_eq!(image.width(), 2);
+        assert_eq!(image.height(), 2);
+        assert_eq!(image.pixels().len(), 16);
+        assert_eq!(image.pixel(1, 1), Ok(Rgba8::TRANSPARENT));
+    }
+
+    #[test]
+    fn membaca_dan_mengubah_pixel() {
+        let mut image = RasterImage::new(2, 2, Rgba8::TRANSPARENT).expect("gambar valid");
+        let red = Rgba8::rgba(255, 0, 0, 255);
+        image.set_pixel(1, 0, red).expect("koordinat valid");
+        assert_eq!(image.pixel(1, 0), Ok(red));
+    }
+
+    #[test]
+    fn menolak_dimensi_nol_dan_koordinat_di_luar_gambar() {
+        assert_eq!(
+            RasterImage::new(0, 2, Rgba8::TRANSPARENT),
+            Err(RasterImageError::ZeroDimension)
+        );
+        let image = RasterImage::new(2, 2, Rgba8::TRANSPARENT).expect("gambar valid");
+        assert_eq!(image.pixel(2, 0), Err(RasterImageError::PixelOutOfBounds));
+    }
+
+    #[test]
+    fn menolak_buffer_rgba8_dengan_panjang_salah() {
+        assert_eq!(
+            RasterImage::from_rgba8(2, 2, vec![0; 15]),
+            Err(RasterImageError::BufferLengthMismatch)
+        );
+    }
+
+    #[test]
+    fn layer_baru_transparan_dan_masuk_di_atas() {
+        let mut stack = LayerStack::new(8, 8).expect("stack valid");
+        let bottom = stack.add_layer("Background").expect("id tersedia");
+        let top = stack.add_layer("Ink").expect("id tersedia");
+
+        assert_eq!(stack.layers().len(), 2);
+        assert_eq!(stack.layers()[0].id(), bottom);
+        assert_eq!(stack.layers()[1].id(), top);
+        assert_eq!(stack.layer(top).expect("layer ada").opacity(), 255);
+        assert_eq!(
+            stack.layer(top).expect("layer ada").image().pixel(0, 0),
+            Ok(Rgba8::TRANSPARENT)
+        );
+    }
+
+    #[test]
+    fn properti_layer_dapat_diubah() {
+        let mut stack = LayerStack::new(4, 4).expect("stack valid");
+        let id = stack.add_layer("Layer 1").expect("id tersedia");
+        let layer = stack.layer_mut(id).expect("layer ada");
+        layer.set_name("Line Art");
+        layer.set_visible(false);
+        layer.set_opacity(128);
+
+        let layer = stack.layer(id).expect("layer ada");
+        assert_eq!(layer.name(), "Line Art");
+        assert!(!layer.is_visible());
+        assert_eq!(layer.opacity(), 128);
+    }
+
+    #[test]
+    fn layer_dapat_dipindahkan_dan_dihapus() {
+        let mut stack = LayerStack::new(4, 4).expect("stack valid");
+        let first = stack.add_layer("First").expect("id tersedia");
+        let second = stack.add_layer("Second").expect("id tersedia");
+        stack.move_layer(second, 0).expect("indeks valid");
+        assert_eq!(stack.layers()[0].id(), second);
+        assert_eq!(stack.remove_layer(first).expect("layer ada").id(), first);
+        assert!(stack.layer(first).is_none());
+    }
+
+    #[test]
+    fn menolak_indeks_layer_yang_tidak_valid() {
+        let mut stack = LayerStack::new(4, 4).expect("stack valid");
+        let id = stack.add_layer("Layer").expect("id tersedia");
+        assert_eq!(
+            stack.move_layer(id, 1),
+            Err(LayerStackError::InvalidIndex)
+        );
+    }
+}
