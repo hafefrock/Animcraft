@@ -77,9 +77,7 @@ impl DrawFrame2D {
         let indices = self
             .indices
             .iter()
-            .map(|index| {
-                u16::try_from(*index).map_err(|_| "Indeks melebihi batas GLES2")
-            })
+            .map(|index| u16::try_from(*index).map_err(|_| "Indeks melebihi batas GLES2"))
             .collect::<Result<Vec<_>, _>>()?;
 
         Ok((packed_vertices, indices))
