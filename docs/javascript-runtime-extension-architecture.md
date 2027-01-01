@@ -39,6 +39,20 @@ Duktape is a compact embeddable engine but its older ECMAScript compatibility pr
 
 These engines may be worth reconsidering if Animcraft later needs a browser/React-Native-like JavaScript environment or substantially higher execution throughput. They introduce a different native integration and binary-size profile. The initial goal is a compact Rust-integrated scripting runtime, not a web browser runtime.
 
+## Canvas-compatible JavaScript drawing API
+
+Animcraft will expose a documented HTML5 Canvas 2D-compatible subset to JavaScript extensions. This is an API compatibility layer, not a requirement to embed a browser or use WebView.
+
+Initial API scope:
+- Drawing state: save/restore, transforms, alpha, line width/cap/join, fill/stroke styles.
+- Paths: moveTo, lineTo, bezierCurveTo, quadraticCurveTo, arc, rect, closePath.
+- Painting: fill, stroke, clearRect, fillRect, strokeRect, clipping, gradients, and image drawing.
+- Text and compositing: introduce a documented subset after font/resource and blend-mode behavior are defined.
+
+The host adapter converts Canvas calls into validated, serializable Rust drawing commands. Rust owns document/layer/history state and schedules rendering through the renderer interface; Skia is the target backend. The API must document unsupported browser behavior and must not claim full Canvas/Web compatibility.
+
+Avoid full-surface pixel readback or bitmap copies for each JavaScript operation. Prefer command/path batches and explicit image-resource transfer. Plugin calls must not run on the render thread, and must obey execution, memory, and capability limits.
+
 ## Recommended application architecture
 
 ```text
@@ -54,9 +68,9 @@ Rust Animcraft Core
   │     └── JavaScript Runtime Adapter
   │            ├── QuickJS-NG + rquickjs (prototype A)
   │            └── Boa (prototype B)
-  ├── Renderer API (Skia candidate / GLES fallback)
+  ├── Renderer API (Skia target / GLES2 active fallback)\n  ├── Canvas 2D-compatible JavaScript drawing adapter
   ├── SVG document + animation model
-  └── Media pipeline (FFmpeg candidate)
+  └── Media pipeline (FFmpeg for audio/video decode and export)
 ```
 
 The runtime adapter isolates engine-specific types. Plugin code must not depend directly on QuickJS/Boa internals. This allows a future engine change without rewriting the public Animcraft Extension API.
