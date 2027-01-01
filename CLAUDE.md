@@ -7,7 +7,9 @@ Animcraft adalah studio animasi Android **2D-first**. Repository utama: `hafefro
 - Rust adalah core otoritatif untuk dokumen, gambar, layer, history, rendering, dan operasi berat.
 - Kotlin + Jetpack Compose menangani UI dan integrasi platform Android.
 - JNI adalah batas eksplisit antara Kotlin dan Rust. Jaga nama package, signature, simbol, tipe data, dan aturan thread tetap sinkron.
-- Target graphics engine 2D native adalah Skia. Renderer aktif saat ini tetap GLES2; jangan mengganti atau menghapus jalurnya sebelum prototype Skia lulus evaluasi, build ARM64/ARM32, surface lifecycle, visual/performance parity, packaging, dan tes perangkat.\n- FFmpeg adalah target media pipeline untuk decode/encode video/audio, muxing, dan ekspor; bukan renderer interaktif brush/vector. Audit konfigurasi dan lisensi sebelum menambahkan dependency.\n- HTML5 Canvas 2D-compatible API disediakan untuk ekstensi JavaScript sebagai API drawing, bukan browser/WebView atau renderer kedua yang selalu aktif. Adapter menerjemahkan Canvas calls menjadi command/path tervalidasi di Rust agar terhubung ke layer, history, dan renderer backend.
+- Target graphics engine 2D native adalah Skia. Renderer aktif saat ini tetap GLES2; jangan mengganti atau menghapus jalurnya sebelum prototype Skia lulus evaluasi, build ARM64/ARM32, surface lifecycle, visual/performance parity, packaging, dan tes perangkat.
+- FFmpeg adalah target media pipeline untuk decode/encode video/audio, muxing, dan ekspor; bukan renderer interaktif brush/vector. Audit konfigurasi dan lisensi sebelum menambahkan dependency.
+- HTML5 Canvas 2D-compatible API disediakan untuk ekstensi JavaScript sebagai API drawing, bukan browser/WebView atau renderer kedua yang selalu aktif. Adapter menerjemahkan Canvas calls menjadi command/path tervalidasi di Rust agar terhubung ke layer, history, dan renderer backend.
 - JavaScript direncanakan sebagai scripting/extension layer melalui API host terversi termasuk Canvas 2D-compatible drawing API; jangan memindahkan core atau render loop ke JavaScript.
 - SVG direncanakan sebagai aset yang dapat diedit dan dianimasikan melalui timeline Animcraft.
 
