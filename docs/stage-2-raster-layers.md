@@ -2,7 +2,7 @@
 
 ## Status
 
-Model dokumen raster, riwayat global, kontrak JNI native, dan integrasi workspace editor telah ditambahkan. Renderer GLES2 menerima hasil komposit dokumen raster melalui handle native. Editor menyediakan kanvas 2048×2048, brush dengan palet 8 warna dan ukuran kuas/penghapus yang dapat diatur, undo/redo, tambah dan pilih layer, visibility, rename, reorder, opacity, zoom, Fit, serta Hand pan/pinch. Pengujian interaksi versi terbaru pada perangkat Android masih menjadi gerbang final Tahap 2.
+Implementasi ruang lingkup Tahap 2 dan pemeriksaan otomatis telah selesai. Renderer GLES2 menerima hasil komposit dokumen raster melalui handle native. Editor menyediakan kanvas 2048×2048, brush dengan palet 8 warna dan ukuran kuas/penghapus yang dapat diatur, preview goresan, undo/redo, tambah/pilih/hapus layer, visibility, rename, reorder, opacity, zoom, Fit, serta Hand pan/pinch. Build APK dan CI Rust/native/Android lulus pada commit `71198b38a4bfcd80bddd1486c0ecd33d0a2d9634`. Status final perangkat tetap menunggu verifikasi APK commit tersebut.
 
 ## Model raster
 
@@ -53,7 +53,7 @@ Model dokumen raster, riwayat global, kontrak JNI native, dan integrasi workspac
 - `ProjectHistory` menyediakan satu urutan undo/redo global untuk operasi stroke dan layer. Operasi yang dicatat harus sudah diterapkan ke stack; mutasi langsung di luar riwayat tidak otomatis dapat di-undo.
 - Handle dokumen raster native memiliki registry terpisah dari presenter GLES2. ID dokumen dan layer bersifat opaque, positif, monotonik, dan tidak menggunakan alamat pointer.
 - JNI menyediakan pembuatan/penghancuran dokumen, operasi layer, stroke/eraser, undo/redo, serta `nativeRasterRender` untuk compositing Rust dan upload texture GLES2. Operasi render wajib dijalankan pada thread pemilik presenter; operasi dokumen CPU diserialisasi oleh registry dokumen.
-- Penyimpanan proyek persisten, pressure/tilt stylus, selection, fill, dan UI layer penuh (daftar/rename/reorder/visibility/opacity) belum selesai. Input sentuh dasar untuk brush/eraser sudah dihubungkan pada workspace editor awal, tetapi wajib diverifikasi pada perangkat. Panel diagnostik Bridge kini dapat membuat dokumen contoh, menguji brush/eraser, undo/redo, tambah/visibilitas layer, serta merender hasil komposit melalui GLES2. Panel ini adalah alat verifikasi native, bukan UI editor final.
+- Penyimpanan/pembukaan proyek persisten, pressure/tilt stylus, selection, dan fill belum tersedia. Fitur tersebut bukan kriteria penerimaan Tahap 2 pada roadmap saat ini dan dicatat sebagai pekerjaan lanjutan. UI daftar/tambah/hapus/pilih/rename/reorder/visibility/opacity layer telah terhubung. Panel diagnostik Bridge tetap tersedia sebagai alat verifikasi native, terpisah dari workspace editor.
 - Loop compositing sudah memakai iterasi buffer RGBA8 langsung untuk mengurangi overhead akses piksel; benchmark dan verifikasi kinerja kanvas resolusi besar belum dilakukan.
 - Renderer menyediakan `TextureData::try_from_rgba8_slice` untuk menyalin RGBA8 dengan alokasi fallible. `nativeRasterRender` kini memanggil seam `upload_layer_stack`, mengompositkan layer di Rust, menyiapkan texture, lalu mengunggah dan menyajikannya melalui GLES2.
 
@@ -88,7 +88,7 @@ Workspace editor awal berada di `app/src/main/java/com/animcraft/app/ui/screens/
 Yang sudah dihubungkan:
 - Dokumen raster 2048×2048 dibuat melalui JNI dengan satu layer awal.
 - Brush dan eraser mengumpulkan sampel selama satu gesture, lalu mengirimnya melalui `nativeRasterDrawPolyline` sebagai satu perintah riwayat; ukuran dapat diatur melalui slider 1–128 px. Brush menyediakan palet warna cepat 8 pilihan.
-- Satu gesture brush/eraser menjadi satu langkah Undo/Redo, bukan satu langkah per segmen pointer. Saat ini commit/render dilakukan ketika gesture selesai; preview goresan secara langsung selama jari masih bergerak belum tersedia.
+- Satu gesture brush/eraser menjadi satu langkah Undo/Redo, bukan satu langkah per segmen pointer. Brush memiliki preview saat jari bergerak; preview titik tunggal dan ujung/sambungan membulat didukung. Preview eraser belum dibuat karena preview warna solid akan menyesatkan pada kanvas transparan.
 - Undo/redo memanggil history dokumen native.
 - Tambah layer membuat layer native baru dan menjadikannya layer aktif. Layer dapat dipilih, dihapus (selama masih ada layer lain), disembunyikan/ditampilkan, diganti nama, dipindah urutan, dan diatur opacity-nya.
 - Zoom tombol, Fit, serta Hand pan/pinch mengubah transformasi viewport; zoom pinch mempertahankan titik fokus gesture.
@@ -100,7 +100,7 @@ Yang belum menjadi bagian tahap ini atau belum lengkap:
 - Selection, transform, fill, pressure/tilt stylus, dan brush properties UI.
 - Timeline dan playback animasi.
 
-Checklist verifikasi perangkat untuk menutup Tahap 2:
+Checklist verifikasi perangkat untuk menerima Tahap 2:
 1. Kanvas tampil dengan rasio 1:1 dan memenuhi area kerja yang tersedia.
 2. Brush menggambar di lokasi yang disentuh pada zoom 100%.
 3. Eraser menghapus pada lokasi yang disentuh.
@@ -110,4 +110,4 @@ Checklist verifikasi perangkat untuk menutup Tahap 2:
 7. Hand pan menggeser viewport; Fit mengembalikan posisi dan skala awal.
 8. Rotasi layar, pause/resume, dan kembali ke editor tidak menyebabkan Surface atau dokumen crash.
 
-Tahap 2 tetap berstatus **belum final** sampai checklist perangkat di atas diverifikasi. CI hijau membuktikan pemeriksaan otomatis/build, bukan perilaku gesture dan rendering pada perangkat fisik.
+Tahap 2 berstatus **implementasi dan CI selesai; verifikasi perangkat tertunda**. Setelah checklist di atas berhasil pada APK terbaru, Tahap 2 dapat ditandai selesai. CI hijau membuktikan pemeriksaan otomatis/build, bukan perilaku gesture dan rendering pada perangkat fisik.
