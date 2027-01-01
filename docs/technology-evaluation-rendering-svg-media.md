@@ -100,12 +100,19 @@ Rendered frames / surfaces
 | Video/audio | FFmpeg | Decode, encode, mux, export |
 | Lottie | Skottie | Kandidat terpisah untuk Lottie |
 
+## Status implementasi kontrak (2027-01-01)
+
+- `animcraft-renderer::backend` menyediakan `RendererBackend` dan `RendererBackendKind` sebagai kontrak backend 2D. Ini belum merupakan implementasi Skia.
+- `animcraft-renderer::canvas2d` menyediakan `Canvas2DCommand` dan `Canvas2DBatch` dengan validasi angka finite, alpha, ukuran, radius, batas jumlah command, dan pasangan save/restore. Ini belum terhubung ke JavaScript runtime, document/layer, atau renderer.
+- GLES2 tetap menjadi backend yang benar-benar aktif pada editor Android.
+- Belum ada dependency Skia, FFmpeg, atau JavaScript runtime yang ditambahkan. Tidak ada klaim bahwa media decode/encode atau Canvas plugin sudah berjalan di aplikasi.
+
 ## Tahapan implementasi
 
-1. Buat renderer abstraction/contract yang memisahkan scene commands dari backend aktif.
+1. Buat renderer abstraction/contract yang memisahkan scene commands dari backend aktif. **Kontrak dasar sudah ditambahkan; adapter konkret dan wiring masih tersisa.**
 2. Prototype Skia minimal pada Android ARM64 dan ARM32 tanpa menghapus GLES2.
 3. Ukur render correctness, latency, memory, binary/APK size, surface lifecycle, dan context recreation.
-4. Buat Canvas-compatible API contract serta adapter JavaScript-to-Rust commands; uji hasilnya melalui renderer aktif sebelum mengikatnya ke Skia.
+4. Buat Canvas-compatible API contract serta adapter JavaScript-to-Rust commands; **model command dan validasi batch dasar sudah ditambahkan**, adapter runtime, operasi path lengkap, dan wiring ke document/renderer masih tersisa.
 5. Prototype FFmpeg media pipeline terpisah: decode sample media dan encode frame hasil renderer menjadi video; audit lisensi dan ABI.
 6. Setelah semua gerbang lulus, migrasikan renderer default ke Skia dan pertahankan fallback sesuai kebutuhan perangkat.
 7. Integrasikan playback timeline dengan frame renderer dan FFmpeg export.
