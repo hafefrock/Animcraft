@@ -63,6 +63,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.StrokeCap
+import androidx.compose.ui.input.pointer.awaitEachGesture
+import androidx.compose.ui.input.pointer.awaitFirstDown
+import androidx.compose.ui.input.pointer.awaitPointerEvent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
@@ -300,17 +304,24 @@ fun EditorScreen(onBack: () -> Unit) {
                                         .fillMaxSize()
                                         .drawBehind {
                                             if (selectedTool == EditorTool.BRUSH && previewPoints.isNotEmpty()) {
-                                                val previewPath = Path().apply {
-                                                    moveTo(previewPoints.first().x, previewPoints.first().y)
-                                                    previewPoints.drop(1).forEach { lineTo(it.x, it.y) }
-                                                }
-                                                drawPath(
-                                                    path = previewPath,
-                                                    color = selectedColor.preview,
-                                                    style = Stroke(
-                                                        width = (brushDiameter * size.width / DOCUMENT_SIZE).coerceAtLeast(1f)
+                                                val previewWidth = (brushDiameter * size.width / DOCUMENT_SIZE).coerceAtLeast(1f)
+                                                if (previewPoints.size == 1) {
+                                                    drawCircle(
+                                                        color = selectedColor.preview,
+                                                        radius = previewWidth / 2f,
+                                                        center = previewPoints.first()
                                                     )
-                                                )
+                                                } else {
+                                                    val previewPath = Path().apply {
+                                                        moveTo(previewPoints.first().x, previewPoints.first().y)
+                                                        previewPoints.drop(1).forEach { lineTo(it.x, it.y) }
+                                                    }
+                                                    drawPath(
+                                                        path = previewPath,
+                                                        color = selectedColor.preview,
+                                                        style = Stroke(width = previewWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                                                    )
+                                                }
                                             }
                                         }
                                         .pointerInput(documentHandle, activeLayerId, selectedTool, selectedColor, brushDiameter) {
@@ -342,18 +353,29 @@ fun EditorScreen(onBack: () -> Unit) {
                                                     message = "Goresan gagal disimpan"
                                                 }
                                             }
-                                            detectDragGestures(
-                                                onDragStart = { offset ->
-                                                    clearPreview()
-                                                    appendCanvasPoint(offset.x, offset.y)
-                                                },
-                                                onDrag = { change, _ ->
-                                                    appendCanvasPoint(change.position.x, change.position.y)
-                                                    change.consume()
-                                                },
-                                                onDragEnd = { commitGesture() },
-                                                onDragCancel = { clearPreview() }
-                                            )
+                                            awaitEachGesture {
+                                                val down = awaitFirstDown(requireUnconsumed = false)
+                                                clearPreview()
+                                                appendCanvasPoint(down.position.x, down.position.y)
+                                                var lastPosition = down.position
+                                                var completed = false
+                                                try {
+                                                    while (true) {
+                                                        val event = awaitPointerEvent()
+                                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                                        if (change.position != lastPosition) {
+                                                            appendCanvasPoint(change.position.x, change.position.y)
+                                                            lastPosition = change.position
+                                                        }
+                                                        change.consume()
+                                                        if (!change.pressed) break
+                                                    }
+                                                    commitGesture()
+                                                    completed = true
+                                                } finally {
+                                                    if (!completed) clearPreview()
+                                                }
+                                            }
                                         }
                                 )
                             }
