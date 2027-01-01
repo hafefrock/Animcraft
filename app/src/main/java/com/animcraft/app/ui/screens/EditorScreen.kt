@@ -428,8 +428,12 @@ fun EditorScreen(onBack: () -> Unit) {
                 val selectedLayerIndex = editorLayers.indexOfFirst { it.id == activeLayerId }
                 val selectedLayer = editorLayers.getOrNull(selectedLayerIndex)
                 if (selectedLayer != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("${selectedLayer.name}", style = MaterialTheme.typography.labelMedium)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text("${selectedLayer.name}", style = MaterialTheme.typography.labelMedium, maxLines = 1)
                         IconButton(
                             onClick = { renameLayerId = selectedLayer.id; renameValue = selectedLayer.name },
                             modifier = Modifier.size(34.dp).testTag("editor_layer_rename")
