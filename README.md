@@ -21,7 +21,7 @@ Target arsitektur rendering ditetapkan: Skia sebagai graphics engine 2D native; 
 
 ## Panduan AI dan Kontributor
 
-Panduan melanjutkan pengembangan dengan Claude AI tersedia di [`CLAUDE.md`](CLAUDE.md). Dokumen tersebut menjelaskan arsitektur yang wajib dipertahankan, status tahap, aturan perubahan, gerbang pengujian, dan prioritas berikutnya.
+Panduan engineering untuk Claude dan AI coding lain tersedia di [`CLAUDE.md`](CLAUDE.md). Dokumen handoff lintas-AI ada di [`docs/AI_HANDOFF.md`](docs/AI_HANDOFF.md). Panduan khusus [Google AI Studio](docs/GOOGLE_AI_STUDIO.md) menjelaskan impor GitHub, batas platform, prompt pembuka, dan aturan sinkronisasi. Semua AI wajib mempertahankan repo ini sebagai sumber kebenaran dan tidak membuat ulang aplikasi.
 
 ## Pengembangan & Pengujian
 
