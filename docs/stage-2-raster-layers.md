@@ -2,7 +2,7 @@
 
 ## Status
 
-Model dokumen raster, riwayat global, kontrak JNI native, dan integrasi workspace editor awal telah ditambahkan. Renderer GLES2 menerima hasil komposit dokumen raster melalui handle native. Editor menyediakan kanvas dokumen 2048×2048, brush, eraser, undo/redo, tambah layer dan pergantian layer aktif, zoom, Fit, serta Hand pan/pinch. Build/CI terbaru harus tetap hijau; pengujian interaksi versi editor terbaru pada perangkat Android masih menjadi gerbang final Tahap 2.
+Model dokumen raster, riwayat global, kontrak JNI native, dan integrasi workspace editor telah ditambahkan. Renderer GLES2 menerima hasil komposit dokumen raster melalui handle native. Editor menyediakan kanvas 2048×2048, brush/eraser dengan ukuran yang dapat diatur, undo/redo, tambah dan pilih layer, visibility, rename, reorder, opacity, zoom, Fit, serta Hand pan/pinch. Pengujian interaksi versi terbaru pada perangkat Android masih menjadi gerbang final Tahap 2.
 
 ## Model raster
 
@@ -86,14 +86,14 @@ Workspace editor awal berada di `app/src/main/java/com/animcraft/app/ui/screens/
 
 Yang sudah dihubungkan:
 - Dokumen raster 2048×2048 dibuat melalui JNI dengan satu layer awal.
-- Brush dan eraser mengirim segmen stroke ke dokumen native.
+- Brush dan eraser mengirim segmen stroke ke dokumen native; ukuran dapat diatur melalui slider 1–128 px.
 - Undo/redo memanggil history dokumen native.
-- Tambah layer membuat layer native baru dan menjadikannya layer aktif.
+- Tambah layer membuat layer native baru dan menjadikannya layer aktif. Layer dapat dipilih, disembunyikan/ditampilkan, diganti nama, dipindah urutan, dan diatur opacity-nya.
 - Zoom tombol, Fit, serta Hand pan/pinch mengubah transformasi viewport; zoom pinch mempertahankan titik fokus gesture.
 - Canvas tetap persegi dan memakai ukuran maksimum yang tersedia pada area kerja tanpa mendistorsi rasio.
 
 Yang belum menjadi bagian tahap ini atau belum lengkap:
-- UI daftar layer penuh dengan visibility, lock, rename, reorder, opacity, dan thumbnail.
+- Thumbnail dan penguncian layer belum tersedia; daftar layer, visibility, rename, reorder, dan opacity sudah dihubungkan.
 - Penyimpanan/pembukaan dokumen proyek.
 - Selection, transform, fill, pressure/tilt stylus, dan brush properties UI.
 - Timeline dan playback animasi.
