@@ -29,6 +29,7 @@ Model dokumen raster, riwayat global, kontrak JNI native, dan integrasi workspac
 - Piksel brush dikompositkan dengan source-over untuk RGBA non-premultiplied.
 - `Brush::eraser` dan `Brush::eraser_with_strength` mengurangi alpha tujuan; penghapusan tetap tercatat dalam `StrokeCommand` sehingga dapat di-undo/redo.
 - `draw_stroke` mengembalikan `StrokeCommand` berisi perubahan piksel sebelum/sesudah, bukan salinan seluruh gambar.
+- `draw_polyline` menggabungkan seluruh sampel satu gesture menjadi satu `StrokeCommand`, termasuk piksel yang tersentuh beberapa segmen, agar Undo membatalkan satu goresan utuh.
 
 ## Undo/redo
 
@@ -41,7 +42,7 @@ Model dokumen raster, riwayat global, kontrak JNI native, dan integrasi workspac
 
 - `RasterImage`, `Rgba8`
 - `LayerStack`, `RasterLayer`, `LayerId`
-- `Brush`, `draw_stroke`, `StrokeCommand`
+- `Brush`, `draw_stroke`, `draw_polyline`, `StrokeCommand`
 - `UndoHistory`, `LayerHistory`, `ProjectHistory`
 - `RasterDocument`, `RasterDocumentError`
 
@@ -86,7 +87,8 @@ Workspace editor awal berada di `app/src/main/java/com/animcraft/app/ui/screens/
 
 Yang sudah dihubungkan:
 - Dokumen raster 2048×2048 dibuat melalui JNI dengan satu layer awal.
-- Brush dan eraser mengirim segmen stroke ke dokumen native; ukuran dapat diatur melalui slider 1–128 px. Brush menyediakan palet warna cepat 8 pilihan.
+- Brush dan eraser mengumpulkan sampel selama satu gesture, lalu mengirimnya melalui `nativeRasterDrawPolyline` sebagai satu perintah riwayat; ukuran dapat diatur melalui slider 1–128 px. Brush menyediakan palet warna cepat 8 pilihan.
+- Satu gesture brush/eraser menjadi satu langkah Undo/Redo, bukan satu langkah per segmen pointer. Saat ini commit/render dilakukan ketika gesture selesai; preview goresan secara langsung selama jari masih bergerak belum tersedia.
 - Undo/redo memanggil history dokumen native.
 - Tambah layer membuat layer native baru dan menjadikannya layer aktif. Layer dapat dipilih, dihapus (selama masih ada layer lain), disembunyikan/ditampilkan, diganti nama, dipindah urutan, dan diatur opacity-nya.
 - Zoom tombol, Fit, serta Hand pan/pinch mengubah transformasi viewport; zoom pinch mempertahankan titik fokus gesture.
