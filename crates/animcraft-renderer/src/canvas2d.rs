@@ -24,15 +24,42 @@ pub enum Canvas2DCommand {
         x: f32,
         y: f32,
     },
-    Rect { x: f32, y: f32, width: f32, height: f32 },
-    Arc { x: f32, y: f32, radius: f32, start_radians: f32, end_radians: f32, anticlockwise: bool },
+    Rect {
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+    },
+    Arc {
+        x: f32,
+        y: f32,
+        radius: f32,
+        start_radians: f32,
+        end_radians: f32,
+        anticlockwise: bool,
+    },
     SetLineWidth(f32),
     SetGlobalAlpha(f32),
     Fill,
     Stroke,
-    ClearRect { x: f32, y: f32, width: f32, height: f32 },
-    FillRect { x: f32, y: f32, width: f32, height: f32 },
-    StrokeRect { x: f32, y: f32, width: f32, height: f32 },
+    ClearRect {
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+    },
+    FillRect {
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+    },
+    StrokeRect {
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+    },
 }
 
 /// Validation failures for an untrusted plugin command batch.
@@ -68,7 +95,9 @@ impl Canvas2DBatch {
         for command in &commands {
             match *command {
                 Canvas2DCommand::Save => {
-                    save_depth = save_depth.checked_add(1).ok_or(Canvas2DError::UnbalancedSaveRestore)?;
+                    save_depth = save_depth
+                        .checked_add(1)
+                        .ok_or(Canvas2DError::UnbalancedSaveRestore)?;
                 }
                 Canvas2DCommand::Restore => {
                     if save_depth == 0 {
@@ -76,22 +105,57 @@ impl Canvas2DBatch {
                     }
                     save_depth -= 1;
                 }
-                Canvas2DCommand::MoveTo { x, y }
-                | Canvas2DCommand::LineTo { x, y } => finite(&[x, y])?,
-                Canvas2DCommand::QuadraticCurveTo { cpx, cpy, x, y } => finite(&[cpx, cpy, x, y])?,
-                Canvas2DCommand::BezierCurveTo { cp1x, cp1y, cp2x, cp2y, x, y } => {
-                    finite(&[cp1x, cp1y, cp2x, cp2y, x, y])?
+                Canvas2DCommand::MoveTo { x, y } | Canvas2DCommand::LineTo { x, y } => {
+                    finite(&[x, y])?
                 }
-                Canvas2DCommand::Rect { x, y, width, height }
-                | Canvas2DCommand::ClearRect { x, y, width, height }
-                | Canvas2DCommand::FillRect { x, y, width, height }
-                | Canvas2DCommand::StrokeRect { x, y, width, height } => {
+                Canvas2DCommand::QuadraticCurveTo { cpx, cpy, x, y } => {
+                    finite(&[cpx, cpy, x, y])?
+                }
+                Canvas2DCommand::BezierCurveTo {
+                    cp1x,
+                    cp1y,
+                    cp2x,
+                    cp2y,
+                    x,
+                    y,
+                } => finite(&[cp1x, cp1y, cp2x, cp2y, x, y])?,
+                Canvas2DCommand::Rect {
+                    x,
+                    y,
+                    width,
+                    height,
+                }
+                | Canvas2DCommand::ClearRect {
+                    x,
+                    y,
+                    width,
+                    height,
+                }
+                | Canvas2DCommand::FillRect {
+                    x,
+                    y,
+                    width,
+                    height,
+                }
+                | Canvas2DCommand::StrokeRect {
+                    x,
+                    y,
+                    width,
+                    height,
+                } => {
                     finite(&[x, y, width, height])?;
                     if width < 0.0 || height < 0.0 {
                         return Err(Canvas2DError::NegativeRectangleSize);
                     }
                 }
-                Canvas2DCommand::Arc { x, y, radius, start_radians, end_radians, .. } => {
+                Canvas2DCommand::Arc {
+                    x,
+                    y,
+                    radius,
+                    start_radians,
+                    end_radians,
+                    ..
+                } => {
                     finite(&[x, y, radius, start_radians, end_radians])?;
                     if radius < 0.0 {
                         return Err(Canvas2DError::NegativeRadius);
@@ -152,14 +216,18 @@ mod tests {
             Canvas2DCommand::SetLineWidth(2.0),
             Canvas2DCommand::Stroke,
             Canvas2DCommand::Restore,
-        ]).expect("batch valid");
+        ])
+        .expect("batch valid");
         assert_eq!(batch.commands().len(), 7);
     }
 
     #[test]
     fn menolak_angka_non_finite() {
         assert_eq!(
-            Canvas2DBatch::new(vec![Canvas2DCommand::MoveTo { x: f32::NAN, y: 0.0 }]),
+            Canvas2DBatch::new(vec![Canvas2DCommand::MoveTo {
+                x: f32::NAN,
+                y: 0.0,
+            }]),
             Err(Canvas2DError::NonFiniteNumber)
         );
     }
@@ -192,8 +260,12 @@ mod tests {
     fn menolak_radius_negatif() {
         assert_eq!(
             Canvas2DBatch::new(vec![Canvas2DCommand::Arc {
-                x: 0.0, y: 0.0, radius: -1.0,
-                start_radians: 0.0, end_radians: 1.0, anticlockwise: false,
+                x: 0.0,
+                y: 0.0,
+                radius: -1.0,
+                start_radians: 0.0,
+                end_radians: 1.0,
+                anticlockwise: false,
             }]),
             Err(Canvas2DError::NegativeRadius)
         );
@@ -201,6 +273,9 @@ mod tests {
 
     #[test]
     fn menolak_batch_kosong() {
-        assert_eq!(Canvas2DBatch::new(Vec::new()), Err(Canvas2DError::EmptyBatch));
+        assert_eq!(
+            Canvas2DBatch::new(Vec::new()),
+            Err(Canvas2DError::EmptyBatch)
+        );
     }
 }
