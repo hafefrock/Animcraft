@@ -438,6 +438,21 @@ fun EditorScreen(onBack: () -> Unit) {
                             onClick = { renameLayerId = selectedLayer.id; renameValue = selectedLayer.name },
                             modifier = Modifier.size(34.dp).testTag("editor_layer_rename")
                         ) { Icon(Icons.Filled.Edit, contentDescription = "Ubah nama layer", modifier = Modifier.size(18.dp)) }
+                        IconButton(
+                            onClick = {
+                                if (editorLayers.size > 1 && bridge.nativeRasterRemoveLayer(documentHandle, selectedLayer.id)) {
+                                    editorLayers.removeAt(selectedLayerIndex)
+                                    val nextIndex = (selectedLayerIndex - 1).coerceAtLeast(0)
+                                    activeLayerId = editorLayers[nextIndex].id
+                                    host.requestRasterRender(documentHandle)
+                                    message = "${selectedLayer.name} dihapus"
+                                } else {
+                                    message = "Minimal satu layer harus dipertahankan"
+                                }
+                            },
+                            enabled = editorLayers.size > 1,
+                            modifier = Modifier.size(34.dp).testTag("editor_layer_delete")
+                        ) { Icon(Icons.Filled.Delete, contentDescription = "Hapus layer", modifier = Modifier.size(18.dp)) }
                         OutlinedButton(
                             onClick = {
                                 val target = selectedLayerIndex + 1
