@@ -3,6 +3,10 @@
 //! FFmpeg adapters can implement these contracts in a later integration step.
 //! This crate does not decode or encode media by itself.
 
+pub mod pipeline;
+
+pub use pipeline::{ExportSession, ExportSessionState};
+
 /// Maximum supported dimension accepted by the initial export contract.
 pub const MAX_VIDEO_DIMENSION: u32 = 16_384;
 

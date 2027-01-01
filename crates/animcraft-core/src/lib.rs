@@ -3,19 +3,32 @@
 /// Identitas versi format proyek Animcraft.
 pub const PROJECT_FORMAT_VERSION: u32 = 1;
 
+pub mod audio;
+pub mod compositor;
 pub mod document;
 pub mod drawing;
+pub mod effects;
 pub mod history;
 pub mod keyframe;
 pub mod mesh;
 pub mod project_format;
 pub mod raster;
 pub mod rig;
+pub mod scene3d;
+pub mod scripting;
 pub mod timeline;
 pub mod vector;
 
+pub use audio::{
+    extract_waveform_peaks, AudioClip, AudioError, LipSyncCue, LipSyncTrack, Viseme, WaveformPeak,
+};
+pub use compositor::{
+    blend_pixel, composite_buffers, BlendMode, CompositorError, CompositorPass, CompositorPassId,
+    CompositorPassKind, HybridCompositor,
+};
 pub use document::{RasterDocument, RasterDocumentError};
 pub use drawing::{draw_stroke, Brush, BrushError, StrokeCommand, UndoHistory};
+pub use effects::{apply_effect, EffectError, EffectGraph, EffectKind, EffectNode, EffectNodeId};
 pub use history::{ProjectCommand, ProjectHistory, ProjectHistoryError};
 pub use keyframe::{
     AnimationTrack, Easing, Keyframe, KeyframeError, KeyframeId, Transform2D, TransformTrackSet,
@@ -34,6 +47,14 @@ pub use raster::{
 pub use rig::{
     solve_two_bone_ik, AngleLimits, Bone, BoneId, RigError, Skeleton2D, TwoBoneIkResult,
     WorldBonePose,
+};
+pub use scene3d::{
+    parse_glb_header, Camera3D, GlbHeader, Light3D, Mat4, Material3D, Mesh3D, Scene3D,
+    Scene3DError, Scene3DNode, Scene3DNodeId, Vec3, GLB_HEADER_LEN, GLB_MAGIC, GLB_VERSION_2,
+};
+pub use scripting::{
+    CapabilityPolicy, ExtensionManifest, ExtensionPermission, ScriptBudget, ScriptingError,
+    DEFAULT_MAX_EXECUTION_MS, DEFAULT_MAX_MEMORY_BYTES, EXTENSION_API_VERSION,
 };
 pub use timeline::{
     evaluate_onion_skin, CelId, ExposureRange, FrameIndex, LoopMode, OnionSkinConfig,
