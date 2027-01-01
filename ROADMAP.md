@@ -15,7 +15,7 @@ JavaScript adalah bahasa scripting dan ekstensi resmi Animcraft untuk plugin, au
 - Tahap 0: selesai; integrasi JNI Rust telah dijalankan dan mengembalikan format proyek v1 pada perangkat Android.
 - Tahap 1: selesai untuk cakupan build, integrasi, dan pengujian perangkat yang dilaporkan. Renderer GLES2 native telah dihubungkan ke Kotlin. Empat mode visual (clear, rectangle, indexed batch, RGBA8 texture) serta rotasi, pause/resume, navigasi tab, dan Surface/Presenter recreation berhasil diuji pada perangkat. Pemulihan EGL context loss yang terjadi secara alami belum dipaksa dan diverifikasi terpisah. Lihat `docs/stage-1-gpu-abstraction.md` dan `docs/android-native-bridge.md`.
 - Tahap 2: implementasi kriteria raster/layer telah selesai. Editor menyediakan kanvas 2048×2048, brush/eraser, palet warna, ukuran kuas, preview brush, undo/redo, tambah/pilih/hapus/rename/reorder/visibility/opacity layer, zoom, Fit, dan Hand pan/pinch. CI Rust, Android Native, dan Android APK lulus pada commit `71198b38a4bfcd80bddd1486c0ecd33d0a2d9634`. Status penerimaan akhir menunggu verifikasi APK terbaru di perangkat untuk akurasi stroke/eraser, history, layer aktif, zoom/pan/Fit, serta lifecycle Surface. Penyimpanan proyek persisten, selection, fill, pressure/tilt, dan timeline bukan kriteria Tahap 2 dan dicatat untuk tahap pengembangan berikutnya. Lihat `docs/stage-2-raster-layers.md` dan `CLAUDE.md`.
-- Evaluasi library eksternal: evaluasi awal Skia, usvg/resvg, animasi SVG, dan FFmpeg dicatat di `docs/technology-evaluation-rendering-svg-media.md`.
+- Arsitektur rendering/media: Skia ditetapkan sebagai target graphics engine 2D native; FFmpeg untuk decode/encode audio-video dan ekspor; HTML5 Canvas 2D-compatible API untuk drawing dari ekstensi JavaScript. Rust tetap menjadi core otoritatif, Kotlin menjadi UI Android. GLES2 tetap backend aktif sampai migrasi Skia lolos seluruh gerbang. Rincian dan urutan implementasi ada di `docs/technology-evaluation-rendering-svg-media.md`.
 - JavaScript: arsitektur runtime, API ekstensi, dan kandidat engine dicatat di `docs/javascript-runtime-extension-architecture.md`. QuickJS-NG melalui rquickjs dan Boa masih kandidat prototype; belum ada engine atau dependency yang ditambahkan.
 - Tahap 3 dan seterusnya: belum dimulai.
 
@@ -24,7 +24,7 @@ JavaScript adalah bahasa scripting dan ekstensi resmi Animcraft untuk plugin, au
 | Tahap | Nama | Kriteria utama |
 |---:|---|---|
 | 0 | Fondasi proyek dan integrasi Android | Struktur repo, workspace Rust, kerangka Android, CI dasar, dan dokumentasi build tervalidasi |
-| 1 | Abstraksi GPU dan renderer 2D | Backend terpilih melalui evaluasi/prototype, inisialisasi GPU, surface Android, pipeline 2D, upload texture, lifecycle, dan uji render perangkat |
+| 1 | Abstraksi GPU dan renderer 2D | GLES2 aktif saat ini; renderer interface disiapkan agar Skia dapat menjadi backend utama setelah prototype ARM64/ARM32, surface lifecycle, visual/performance parity, packaging, dan uji perangkat lulus |
 | 2 | Gambar raster dan sistem layer | Kanvas raster, brush dasar, layer, undo/redo |
 | 3 | Timeline dan frame-by-frame | Timeline, frame, exposure sheet, onion skin |
 | 4 | Keyframe dan tween | Keyframe, interpolasi, easing, playback; model track dapat menggerakkan properti elemen SVG |
@@ -36,20 +36,20 @@ JavaScript adalah bahasa scripting dan ekstensi resmi Animcraft untuk plugin, au
 | 10 | Kompositor hybrid | Penggabungan layer 2D dan scene 3D |
 | 11 | Efek visual | Efek 2D dan compositing nodes |
 | 12 | Audio dan lip-sync | Audio timeline, waveform, sinkronisasi mulut |
-| 13 | Ekspor video | Render frame, encoding Android, ekspor video |
+| 13 | Ekspor video | Render frame melalui renderer Animcraft, FFmpeg media pipeline, audio/video encoding dan muxing, ekspor video |
 | 14 | JavaScript runtime dan extension API | Engine terpilih setelah prototype Android ARM64/ARM32; plugin sandbox/capabilities; API terversi untuk project, scene, timeline, SVG, tools, effects, events, dan declarative UI contributions; TypeScript declarations dan dokumentasi |
 | 15 | UI editor lengkap | Workspace editor, panel, tool, timeline, manajemen aset, serta UI extension yang dirender Kotlin |
 | 16 | Optimasi dan stabilisasi | Kinerja, kompatibilitas perangkat, crash testing, keamanan plugin, rilis |
 
 ## Gerbang pemilihan library
 
-- Skia adalah kandidat utama renderer 2D, bukan keputusan migrasi final. ARM64 dan ARM32, ukuran binary, performa, lifecycle GPU, dan uji perangkat harus dibuktikan.
+- Skia adalah target renderer 2D utama. Migrasi bukan berarti langsung menghapus GLES2: prototype ARM64/ARM32, ukuran binary, performa, lifecycle GPU, visual parity, dan uji perangkat wajib lulus terlebih dahulu.
 - usvg/resvg hanya diperlakukan sebagai kandidat parsing/rendering SVG statis; keduanya bukan mesin playback animasi SVG.
 - Timeline/keyframe Animcraft adalah model playback kanonis. Importer SMIL/CSS dilakukan bertahap dan tidak mengeksekusi script SVG.
 - Skottie dapat dievaluasi untuk Lottie, terpisah dari SVG.
-- FFmpeg dievaluasi untuk media/export dengan audit konfigurasi dan lisensi LGPL/GPL sebelum dependency dimasukkan.
+- FFmpeg menjadi target media pipeline untuk decoding/encoding video, audio, muxing, dan ekspor; bukan renderer interaktif brush/vector. Audit konfigurasi dan lisensi LGPL/GPL wajib dilakukan sebelum dependency dimasukkan.
 - QuickJS-NG melalui rquickjs adalah kandidat pertama untuk prototype JavaScript; Boa menjadi pembanding. Keduanya wajib lulus build ARM64/ARM32, uji ECMAScript, batas resource, pengujian permission, performa, dan ukuran binary sebelum keputusan produksi.
-- JavaScript hanya menjadi control/extension layer. Render loop, GPU, project state, dan operasi berat tetap berada di Rust/native.
+- JavaScript hanya menjadi control/extension layer. HTML5 Canvas 2D-compatible API disediakan sebagai API drawing plugin dan diterjemahkan menjadi command tervalidasi di Rust; tidak perlu browser/WebView dan tidak mengklaim kompatibilitas Canvas penuh. Render loop, GPU, project state, dan operasi berat tetap berada di Rust/native.
 - Jalur GLES2 yang sudah ada tidak boleh dihapus sebelum pengganti lolos semua gerbang kompatibilitas dan uji.
 
 ## Definisi selesai
