@@ -3,6 +3,8 @@
 //! Sesuai prinsip 2D-first Animcraft, fitur 3D berperan sebagai latar, properti,
 //! kamera, dan lingkungan pendukung produksi animasi 2D.
 
+use std::ops::{Add, Sub};
+
 use crate::raster::Rgba8;
 
 /// Penanda awal file biner glTF 2.0 (`"glTF"` dalam little-endian).
@@ -34,14 +36,6 @@ impl Vec3 {
         self.x.is_finite() && self.y.is_finite() && self.z.is_finite()
     }
 
-    pub fn add(self, other: Self) -> Self {
-        Self::new(self.x + other.x, self.y + other.y, self.z + other.z)
-    }
-
-    pub fn sub(self, other: Self) -> Self {
-        Self::new(self.x - other.x, self.y - other.y, self.z - other.z)
-    }
-
     pub fn dot(self, other: Self) -> f32 {
         self.x * other.x + self.y * other.y + self.z * other.z
     }
@@ -64,6 +58,22 @@ impl Vec3 {
             return None;
         }
         Some(Self::new(self.x / len, self.y / len, self.z / len))
+    }
+}
+
+impl Add for Vec3 {
+    type Output = Self;
+
+    fn add(self, other: Self) -> Self {
+        Self::new(self.x + other.x, self.y + other.y, self.z + other.z)
+    }
+}
+
+impl Sub for Vec3 {
+    type Output = Self;
+
+    fn sub(self, other: Self) -> Self {
+        Self::new(self.x - other.x, self.y - other.y, self.z - other.z)
     }
 }
 
@@ -146,7 +156,7 @@ impl Mat4 {
         if !eye.is_finite() || !target.is_finite() || !up.is_finite() {
             return Err(Scene3DError::NonFiniteValue);
         }
-        let forward = target.sub(eye).normalized().ok_or(Scene3DError::InvalidCamera)?;
+        let forward = (target - eye).normalized().ok_or(Scene3DError::InvalidCamera)?;
         let right = forward.cross(up).normalized().ok_or(Scene3DError::InvalidCamera)?;
         let true_up = right.cross(forward);
 

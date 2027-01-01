@@ -109,7 +109,7 @@ pub enum Viseme {
     U,
     FV,
     L,
-    MBP,
+    Mbp,
     WQ,
 }
 

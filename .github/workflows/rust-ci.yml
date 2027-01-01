@@ -35,10 +35,32 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Run workspace tests
-        run: cargo test --workspace --all-targets --no-fail-fast
+        shell: bash
+        run: |
+          set -o pipefail
+          if ! cargo test --workspace --all-targets --no-fail-fast 2>&1 | tee test.log; then
+            {
+              echo "### Workspace test errors"
+              echo '```text'
+              tail -n 120 test.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
       - name: Run doc tests
-        run: cargo test --workspace --doc
+        shell: bash
+        run: |
+          set -o pipefail
+          if ! cargo test --workspace --doc 2>&1 | tee doctest.log; then
+            {
+              echo "### Doc test errors"
+              echo '```text'
+              tail -n 120 doctest.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
       - name: Run Clippy
         shell: bash

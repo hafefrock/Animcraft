@@ -163,7 +163,7 @@ impl EffectGraph {
     fn visit(
         &self,
         id: EffectNodeId,
-        state: &mut Vec<(EffectNodeId, u8)>,
+        state: &mut [(EffectNodeId, u8)],
         order: &mut Vec<EffectNodeId>,
     ) -> Result<(), EffectError> {
         let mark = state

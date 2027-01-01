@@ -237,7 +237,7 @@ impl AnimationTrack {
             let end = pair[1];
             let start_f = f64::from(start.frame.0);
             let end_f = f64::from(end.frame.0);
-            if frame >= start_f && frame <= end_f {
+            if (start_f..=end_f).contains(&frame) {
                 let span = end_f - start_f;
                 if span <= 0.0 {
                     return Some(end.value);
