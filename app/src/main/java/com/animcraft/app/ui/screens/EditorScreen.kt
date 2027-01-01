@@ -58,7 +58,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
@@ -106,6 +110,7 @@ fun EditorScreen(onBack: () -> Unit) {
     var documentHandle by remember { mutableStateOf(0L) }
     var activeLayerId by remember { mutableStateOf(0L) }
     val editorLayers = remember { mutableStateListOf<EditorLayerState>() }
+    val previewPoints = remember(documentHandle) { mutableStateListOf<Offset>() }
     var selectedTool by remember { mutableStateOf(EditorTool.BRUSH) }
     var brushDiameter by remember { mutableStateOf(12) }
     var selectedColor by remember { mutableStateOf(EDITOR_COLORS[6]) }
@@ -291,41 +296,65 @@ fun EditorScreen(onBack: () -> Unit) {
                             )
                             if (documentHandle > 0L && (selectedTool == EditorTool.BRUSH || selectedTool == EditorTool.ERASER)) {
                                 Box(
-                                    modifier = Modifier.fillMaxSize().pointerInput(documentHandle, activeLayerId, selectedTool, selectedColor, brushDiameter) {
-                                        val gesturePoints = mutableListOf<Float>()
-                                        fun appendCanvasPoint(x: Float, y: Float) {
-                                            gesturePoints.add((x / size.width * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f))
-                                            gesturePoints.add((y / size.height * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f))
-                                        }
-                                        fun commitGesture() {
-                                            if (gesturePoints.isEmpty()) return
-                                            val committed = bridge.nativeRasterDrawPolyline(
-                                                documentHandle, activeLayerId, brushDiameter,
-                                                selectedColor.red, selectedColor.green, selectedColor.blue,
-                                                255, gesturePoints.toFloatArray(),
-                                                selectedTool == EditorTool.ERASER
-                                            )
-                                            if (committed) {
-                                                host.requestRasterRender(documentHandle)
-                                                message = "Goresan tersimpan · Undo satu goresan"
-                                            } else {
-                                                message = "Goresan gagal disimpan"
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .drawBehind {
+                                            if (selectedTool == EditorTool.BRUSH && previewPoints.isNotEmpty()) {
+                                                val previewPath = Path().apply {
+                                                    moveTo(previewPoints.first().x, previewPoints.first().y)
+                                                    previewPoints.drop(1).forEach { lineTo(it.x, it.y) }
+                                                }
+                                                drawPath(
+                                                    path = previewPath,
+                                                    color = selectedColor.preview,
+                                                    style = Stroke(
+                                                        width = (brushDiameter * size.width / DOCUMENT_SIZE).coerceAtLeast(1f)
+                                                    )
+                                                )
                                             }
-                                            gesturePoints.clear()
                                         }
-                                        detectDragGestures(
-                                            onDragStart = { offset ->
+                                        .pointerInput(documentHandle, activeLayerId, selectedTool, selectedColor, brushDiameter) {
+                                            val gesturePoints = mutableListOf<Float>()
+                                            fun appendCanvasPoint(x: Float, y: Float) {
+                                                val localX = x.coerceIn(0f, size.width)
+                                                val localY = y.coerceIn(0f, size.height)
+                                                gesturePoints.add((localX / size.width * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f))
+                                                gesturePoints.add((localY / size.height * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f))
+                                                previewPoints.add(Offset(localX, localY))
+                                            }
+                                            fun clearPreview() {
+                                                previewPoints.clear()
                                                 gesturePoints.clear()
-                                                appendCanvasPoint(offset.x, offset.y)
-                                            },
-                                            onDrag = { change, _ ->
-                                                appendCanvasPoint(change.position.x, change.position.y)
-                                                change.consume()
-                                            },
-                                            onDragEnd = { commitGesture() },
-                                            onDragCancel = { gesturePoints.clear() }
-                                        )
-                                    }
+                                            }
+                                            fun commitGesture() {
+                                                if (gesturePoints.isEmpty()) return
+                                                val committed = bridge.nativeRasterDrawPolyline(
+                                                    documentHandle, activeLayerId, brushDiameter,
+                                                    selectedColor.red, selectedColor.green, selectedColor.blue,
+                                                    255, gesturePoints.toFloatArray(),
+                                                    selectedTool == EditorTool.ERASER
+                                                )
+                                                clearPreview()
+                                                if (committed) {
+                                                    host.requestRasterRender(documentHandle)
+                                                    message = "Goresan tersimpan · Undo satu goresan"
+                                                } else {
+                                                    message = "Goresan gagal disimpan"
+                                                }
+                                            }
+                                            detectDragGestures(
+                                                onDragStart = { offset ->
+                                                    clearPreview()
+                                                    appendCanvasPoint(offset.x, offset.y)
+                                                },
+                                                onDrag = { change, _ ->
+                                                    appendCanvasPoint(change.position.x, change.position.y)
+                                                    change.consume()
+                                                },
+                                                onDragEnd = { commitGesture() },
+                                                onDragCancel = { clearPreview() }
+                                            )
+                                        }
                                 )
                             }
                         }
