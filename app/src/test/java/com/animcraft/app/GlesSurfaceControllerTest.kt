@@ -170,6 +170,7 @@ class GlesSurfaceControllerTest {
             "Java_com_animcraft_app_NativeBridge_nativeRasterSetLayerVisibility",
             "Java_com_animcraft_app_NativeBridge_nativeRasterSetLayerOpacity",
             "Java_com_animcraft_app_NativeBridge_nativeRasterDrawStroke",
+            "Java_com_animcraft_app_NativeBridge_nativeRasterDrawPolyline",
             "Java_com_animcraft_app_NativeBridge_nativeRasterUndo",
             "Java_com_animcraft_app_NativeBridge_nativeRasterRedo",
             "Java_com_animcraft_app_NativeBridge_nativeRasterRender"
