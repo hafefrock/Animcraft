@@ -13,9 +13,20 @@ pub enum Canvas2DCommand {
     Restore,
     BeginPath,
     ClosePath,
-    MoveTo { x: f32, y: f32 },
-    LineTo { x: f32, y: f32 },
-    QuadraticCurveTo { cpx: f32, cpy: f32, x: f32, y: f32 },
+    MoveTo {
+        x: f32,
+        y: f32,
+    },
+    LineTo {
+        x: f32,
+        y: f32,
+    },
+    QuadraticCurveTo {
+        cpx: f32,
+        cpy: f32,
+        x: f32,
+        y: f32,
+    },
     BezierCurveTo {
         cp1x: f32,
         cp1y: f32,
