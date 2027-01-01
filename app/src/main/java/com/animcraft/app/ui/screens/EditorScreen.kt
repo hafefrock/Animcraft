@@ -58,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
@@ -72,6 +73,17 @@ import com.animcraft.app.NativeBridge
 import com.animcraft.app.render.AndroidGlesSurfaceHost
 
 private const val DOCUMENT_SIZE = 2048f
+
+private data class EditorColor(val label: String, val red: Int, val green: Int, val blue: Int) {
+    val preview: Color get() = Color(red, green, blue)
+}
+
+private val EDITOR_COLORS = listOf(
+    EditorColor("Hitam", 25, 27, 32), EditorColor("Putih", 255, 255, 255),
+    EditorColor("Merah", 225, 65, 75), EditorColor("Oranye", 245, 145, 55),
+    EditorColor("Kuning", 245, 205, 65), EditorColor("Hijau", 65, 175, 115),
+    EditorColor("Biru", 35, 105, 235), EditorColor("Ungu", 145, 95, 210)
+)
 
 private enum class EditorTool(val label: String) {
     BRUSH("Kuas"), ERASER("Penghapus"), HAND("Geser")
@@ -96,6 +108,7 @@ fun EditorScreen(onBack: () -> Unit) {
     val editorLayers = remember { mutableStateListOf<EditorLayerState>() }
     var selectedTool by remember { mutableStateOf(EditorTool.BRUSH) }
     var brushDiameter by remember { mutableStateOf(12) }
+    var selectedColor by remember { mutableStateOf(EDITOR_COLORS[6]) }
     var message by remember { mutableStateOf("Menyiapkan kanvas…") }
     var zoom by remember { mutableFloatStateOf(1f) }
     var panX by remember { mutableFloatStateOf(0f) }
@@ -278,7 +291,7 @@ fun EditorScreen(onBack: () -> Unit) {
                             )
                             if (documentHandle > 0L && (selectedTool == EditorTool.BRUSH || selectedTool == EditorTool.ERASER)) {
                                 Box(
-                                    modifier = Modifier.fillMaxSize().pointerInput(documentHandle, activeLayerId, selectedTool) {
+                                    modifier = Modifier.fillMaxSize().pointerInput(documentHandle, activeLayerId, selectedTool, selectedColor, brushDiameter) {
                                         var previousX = 0f
                                         var previousY = 0f
                                         var hasPrevious = false
@@ -289,7 +302,7 @@ fun EditorScreen(onBack: () -> Unit) {
                                                 hasPrevious = true
                                                 val x = (offset.x / size.width * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f)
                                                 val y = (offset.y / size.height * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f)
-                                                bridge.nativeRasterDrawStroke(documentHandle, activeLayerId, brushDiameter, 35, 105, 235, 255, x, y, x, y, selectedTool == EditorTool.ERASER)
+                                                bridge.nativeRasterDrawStroke(documentHandle, activeLayerId, brushDiameter, selectedColor.red, selectedColor.green, selectedColor.blue, 255, x, y, x, y, selectedTool == EditorTool.ERASER)
                                                 host.requestRasterRender(documentHandle)
                                             },
                                             onDrag = { change, _ ->
@@ -339,6 +352,28 @@ fun EditorScreen(onBack: () -> Unit) {
                         onClick = { zoom = 1f; panX = 0f; panY = 0f },
                         modifier = Modifier.testTag("editor_fit_canvas")
                     ) { Text("Fit") }
+                }
+                if (selectedTool == EditorTool.BRUSH) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Text("Warna", style = MaterialTheme.typography.labelSmall)
+                        EDITOR_COLORS.forEach { color ->
+                            Surface(
+                                onClick = { selectedColor = color },
+                                shape = RoundedCornerShape(50),
+                                color = color.preview,
+                                modifier = Modifier.size(28.dp).border(
+                                    width = if (selectedColor == color) 3.dp else 1.dp,
+                                    color = if (selectedColor == color) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                    shape = RoundedCornerShape(50)
+                                ).testTag("editor_color_" + color.label.lowercase())
+                            ) {}
+                        }
+                        Text(selectedColor.label, style = MaterialTheme.typography.labelSmall)
+                    }
                 }
                 if (selectedTool == EditorTool.BRUSH || selectedTool == EditorTool.ERASER) {
                     Row(
