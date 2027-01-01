@@ -169,11 +169,16 @@ impl RasterDocument {
         brush: Brush,
         points: &[[f32; 2]],
     ) -> Result<usize, RasterDocumentError> {
-        let layer = self.layers.layer_mut(id)
+        let layer = self
+            .layers
+            .layer_mut(id)
             .ok_or(RasterDocumentError::Layer(LayerStackError::InvalidIndex))?;
         let command = draw_polyline(layer.image_mut(), brush, points)?;
         let changed = command.changed_pixel_count();
-        self.history.push(ProjectCommand::Stroke { layer_id: id, command });
+        self.history.push(ProjectCommand::Stroke {
+            layer_id: id,
+            command,
+        });
         Ok(changed)
     }
 
@@ -284,7 +289,8 @@ mod tests {
         let mut document = RasterDocument::new(16, 4, 8).expect("dokumen valid");
         let layer = document.add_layer("Ink").expect("layer valid");
         let brush = Brush::new(1, Rgba8::rgba(220, 30, 40, 255)).expect("brush valid");
-        document.draw_polyline(layer, brush, &[[1.0, 1.0], [5.0, 1.0], [5.0, 3.0]])
+        document
+            .draw_polyline(layer, brush, &[[1.0, 1.0], [5.0, 1.0], [5.0, 3.0]])
             .expect("polyline valid");
         assert_eq!(document.history_len(), 2);
         assert!(document.undo().expect("undo polyline"));
