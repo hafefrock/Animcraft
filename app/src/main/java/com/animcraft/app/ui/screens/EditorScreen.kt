@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -28,6 +30,8 @@ import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.Redo
 import androidx.compose.material.icons.filled.Undo
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -65,6 +70,12 @@ private enum class EditorTool(val label: String) {
     BRUSH("Kuas"), ERASER("Penghapus"), HAND("Geser")
 }
 
+private data class EditorLayerState(
+    val id: Long,
+    val name: String,
+    val visible: Boolean = true
+)
+
 @Composable
 fun EditorScreen(onBack: () -> Unit) {
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -74,7 +85,7 @@ fun EditorScreen(onBack: () -> Unit) {
     var surfaceViewRef by remember { mutableStateOf<SurfaceView?>(null) }
     var documentHandle by remember { mutableStateOf(0L) }
     var activeLayerId by remember { mutableStateOf(0L) }
-    var layerCount by remember { mutableStateOf(0) }
+    val editorLayers = remember { mutableStateListOf<EditorLayerState>() }
     var selectedTool by remember { mutableStateOf(EditorTool.BRUSH) }
     var message by remember { mutableStateOf("Menyiapkan kanvas…") }
     var zoom by remember { mutableFloatStateOf(1f) }
@@ -123,7 +134,8 @@ fun EditorScreen(onBack: () -> Unit) {
         }
         documentHandle = handle
         activeLayerId = layer
-        layerCount = 1
+        editorLayers.clear()
+        editorLayers.add(EditorLayerState(layer, "Layer 1"))
         host.requestRasterRender(handle)
         message = "Kanvas 2048 × 2048 siap digambar"
     }
@@ -326,13 +338,14 @@ fun EditorScreen(onBack: () -> Unit) {
                     Icon(Icons.Filled.Layers, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(7.dp))
                     Text("Layer", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    Text("$layerCount layer", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${editorLayers.size} layer", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(
                         onClick = {
-                            val newId = bridge.nativeRasterAddLayer(documentHandle, "Layer ${layerCount + 1}")
+                            val newName = "Layer ${editorLayers.size + 1}"
+                            val newId = bridge.nativeRasterAddLayer(documentHandle, newName)
                             if (newId > 0L) {
                                 activeLayerId = newId
-                                layerCount += 1
+                                editorLayers.add(EditorLayerState(newId, newName))
                                 host.requestRasterRender(documentHandle)
                                 message = "Layer baru ditambahkan"
                             } else message = "Gagal menambah layer"
@@ -340,6 +353,47 @@ fun EditorScreen(onBack: () -> Unit) {
                         enabled = documentHandle > 0L,
                         modifier = Modifier.testTag("editor_add_layer")
                     ) { Text("+ Layer") }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    editorLayers.forEach { layer ->
+                        Surface(
+                            onClick = {
+                                activeLayerId = layer.id
+                                message = "${layer.name} aktif"
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (activeLayerId == layer.id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                            modifier = Modifier.testTag("editor_layer_${layer.id}")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(start = 9.dp, end = 3.dp, top = 2.dp, bottom = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(layer.name, style = MaterialTheme.typography.labelMedium)
+                                IconButton(
+                                    onClick = {
+                                        val visible = !layer.visible
+                                        if (bridge.nativeRasterSetLayerVisibility(documentHandle, layer.id, visible)) {
+                                            val index = editorLayers.indexOfFirst { it.id == layer.id }
+                                            if (index >= 0) editorLayers[index] = layer.copy(visible = visible)
+                                            host.requestRasterRender(documentHandle)
+                                            message = if (visible) "${layer.name} ditampilkan" else "${layer.name} disembunyikan"
+                                        } else message = "Gagal mengubah visibilitas layer"
+                                    },
+                                    modifier = Modifier.size(34.dp).testTag("editor_layer_visibility_${layer.id}")
+                                ) {
+                                    Icon(
+                                        if (layer.visible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                                        contentDescription = if (layer.visible) "Sembunyikan ${layer.name}" else "Tampilkan ${layer.name}",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Movie, contentDescription = null, modifier = Modifier.size(18.dp))
