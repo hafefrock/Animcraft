@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Animcraft</string>
     <string name="studio_tagline">Studio animasi 2D-first untuk Android</string>
-    <string name="studio_status_stage">Tahap 0 — Fondasi proyek</string>
+    <string name="studio_status_stage">Tahap 2 — Raster &amp; layer (menunggu uji perangkat)</string>
     <string name="studio_banner_desc">Ilustrasi meja cahaya animasi 2D Animcraft dengan kisi registrasi dan keyframe</string>
 
     <string name="nav_editor">Editor</string>
@@ -52,14 +52,16 @@
     <string name="test_summary">%1$d / %2$d uji lulus</string>
 
     <string name="roadmap_title">Roadmap Animcraft</string>
-    <string name="roadmap_subtitle">Urutan resmi Tahap 0 hingga Tahap 15</string>
+    <string name="roadmap_subtitle">Urutan resmi Tahap 0 hingga Tahap 16</string>
     <string name="product_principle_title">Prinsip Produk: 2D-first</string>
     <string name="product_principle_body">Konten karakter, gambar, rig, timeline, dan komposisi utama adalah 2D. Fitur 3D berperan sebagai latar, objek, kamera, dan lingkungan pendukung produksi 2D.</string>
-    <string name="filter_all">Semua (16)</string>
-    <string name="filter_active">Aktif</string>
+    <string name="filter_all">Semua (17)</string>
+    <string name="filter_active">Berjalan/Selesai</string>
     <string name="filter_planned">Terjadwal</string>
     <string name="stage_badge">Tahap %1$d</string>
     <string name="status_active">Tahap aktif</string>
+    <string name="status_completed">Selesai</string>
+    <string name="status_verification_pending">Uji perangkat</string>
     <string name="status_planned">Mendatang</string>
     <string name="criteria_heading">Kriteria utama</string>
     <string name="dod_title">Definisi selesai</string>
@@ -67,7 +69,7 @@
     <string name="action_close">Tutup</string>
 
     <string name="bridge_title">Batas Native Android</string>
-    <string name="bridge_subtitle">Tahap 0.4 — integrasi &amp; diagnostik JNI Rust</string>
+    <string name="bridge_subtitle">Integrasi &amp; diagnostik JNI Rust (21 simbol native)</string>
     <string name="bridge_status_heading">Status Runtime JNI</string>
     <string name="bridge_status_native">JNI berhasil dimuat &amp; dipanggil dari Rust</string>
     <string name="bridge_status_loaded_call_failed">Library dimuat, tetapi pemanggilan JNI gagal</string>
@@ -103,6 +105,9 @@
     <string name="label_return">Nilai balik</string>
     <string name="label_target_rust">Target Rust</string>
     <string name="label_linker">Linker NDK</string>
+    <string name="bridge_all_symbols_summary">Total kontrak: %1$d simbol JNI (1 inti · %2$d GLES2 · %3$d raster)</string>
+    <string name="bridge_renderer_symbols_label">Renderer GLES2 (Tahap 1)</string>
+    <string name="bridge_raster_symbols_label">Dokumen Raster &amp; Layer (Tahap 2)</string>
 
     <string name="gles_test_title">Uji Renderer GLES2 Native</string>
     <string name="gles_test_subtitle">Tahap 1 — SurfaceView pada HandlerThread pemilik</string>
@@ -121,4 +126,28 @@
     <string name="gles_action_render">Render Ulang</string>
     <string name="gles_action_recreate">Buat Ulang</string>
     <string name="gles_device_verification_note">Keberhasilan pemanggilan JNI dan tampilan visual (clear, rectangle, batch, tekstur RGBA8) wajib diverifikasi pada perangkat Android atau emulator ber-ABI arm64-v8a / armeabi-v7a.</string>
+
+    <string name="home_continue_label">Kanvas aktif</string>
+    <string name="home_continue_action">Lanjutkan Menggambar</string>
+    <string name="home_continue_subtitle">Kanvas raster %1$d × %1$d px siap di Editor GLES2</string>
+    <string name="home_new_canvas">Kanvas Baru</string>
+    <string name="home_saved_title">Karya Tersimpan</string>
+    <string name="home_saved_empty_title">Belum ada proyek tersimpan</string>
+    <string name="home_saved_empty_body">Daftar thumbnail proyek akan otomatis tampil di sini setelah penyimpanan file .acftproj (project_format.rs) dihubungkan melalui JNI.</string>
+    <string name="home_open_settings">Pengaturan &amp; Diagnostik</string>
+    <string name="home_canvas_sheet_title">Buat Metadata Kanvas Baru</string>
+    <string name="home_canvas_sheet_note">Aturan nama, ukuran, dan FPS divalidasi langsung oleh animcraft-core. Kanvas Editor aktif saat ini masih memakai buffer native %1$d × %1$d px hingga API buat dokumen baru ditambahkan di Rust JNI.</string>
+    <string name="home_validate_and_open">Validasi &amp; Buka Editor</string>
+
+    <string name="settings_title">Pengaturan &amp; Diagnostik</string>
+    <string name="settings_subtitle">Alat pengembang, status JNI, dan roadmap Animcraft</string>
+    <string name="settings_dev_section">Alat Pengembang</string>
+    <string name="settings_bridge_title">Bridge JNI &amp; Uji GLES2</string>
+    <string name="settings_bridge_subtitle_native">Rust JNI terhubung · 21 simbol native</string>
+    <string name="settings_bridge_subtitle_fallback">Fallback Kotlin aktif · perlu uji perangkat Android</string>
+    <string name="settings_roadmap_title">Roadmap Pengembangan</string>
+    <string name="settings_roadmap_subtitle">Tahap 0–16 · Tahap 2 menunggu uji perangkat</string>
+    <string name="settings_about_title">Tentang Animcraft</string>
+    <string name="settings_about_subtitle">Studio animasi 2D-first · Format proyek v%1$d · %2$d simbol JNI</string>
+    <string name="action_back">Kembali</string>
 </resources>

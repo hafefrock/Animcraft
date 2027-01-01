@@ -6,14 +6,44 @@ pub const PROJECT_FORMAT_VERSION: u32 = 1;
 pub mod document;
 pub mod drawing;
 pub mod history;
+pub mod keyframe;
+pub mod mesh;
+pub mod project_format;
 pub mod raster;
+pub mod rig;
+pub mod timeline;
+pub mod vector;
 
 pub use document::{RasterDocument, RasterDocumentError};
 pub use drawing::{draw_stroke, Brush, BrushError, StrokeCommand, UndoHistory};
 pub use history::{ProjectCommand, ProjectHistory, ProjectHistoryError};
+pub use keyframe::{
+    AnimationTrack, Easing, Keyframe, KeyframeError, KeyframeId, Transform2D, TransformTrackSet,
+};
+pub use mesh::{
+    BoneSkinMatrix, BoneWeight, DeformableMesh, MeshError, MeshVertex, MAX_INFLUENCES_PER_VERTEX,
+};
+pub use project_format::{
+    crc32, decode_project, encode_project, LoadedProject, ProjectFormatError, MAX_NAME_BYTES,
+    MAX_PAYLOAD_BYTES, MAX_PROJECT_DIMENSION, MAX_PROJECT_LAYERS, PROJECT_FILE_MAGIC,
+};
 pub use raster::{
     LayerCommand, LayerHistory, LayerId, LayerStack, LayerStackError, RasterImage,
     RasterImageError, RasterLayer, Rgba8,
+};
+pub use rig::{
+    solve_two_bone_ik, AngleLimits, Bone, BoneId, RigError, Skeleton2D, TwoBoneIkResult,
+    WorldBonePose,
+};
+pub use timeline::{
+    evaluate_onion_skin, CelId, ExposureRange, FrameIndex, LoopMode, OnionSkinConfig,
+    OnionSkinDirection, OnionSkinSample, PlaybackClock, PlaybackState, RationalRate, Timeline,
+    TimelineCel, TimelineError, TimelineTrack, TrackId,
+};
+pub use vector::{
+    CompatibilityReport, LineCap, LineJoin, PathCommand, Point2D, Rect2D, StrokeStyle,
+    UnsupportedFeature, VectorDocument, VectorError, VectorNode, VectorNodeId, VectorPath,
+    VectorShape,
 };
 
 /// Informasi dasar proyek animasi.

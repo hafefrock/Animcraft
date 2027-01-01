@@ -16,6 +16,19 @@ import com.animcraft.app.core.AnimcraftCore
  * - `Java_com_animcraft_app_NativeBridge_nativeUploadTextureRgba8`
  * - `Java_com_animcraft_app_NativeBridge_nativeRenderTexture`
  * - `Java_com_animcraft_app_NativeBridge_nativeDestroyGlesSurface`
+ * - `Java_com_animcraft_app_NativeBridge_nativeCreateRasterDocument`
+ * - `Java_com_animcraft_app_NativeBridge_nativeDestroyRasterDocument`
+ * - `Java_com_animcraft_app_NativeBridge_nativeRasterAddLayer`
+ * - `Java_com_animcraft_app_NativeBridge_nativeRasterRemoveLayer`
+ * - `Java_com_animcraft_app_NativeBridge_nativeRasterMoveLayer`
+ * - `Java_com_animcraft_app_NativeBridge_nativeRasterRenameLayer`
+ * - `Java_com_animcraft_app_NativeBridge_nativeRasterSetLayerVisibility`
+ * - `Java_com_animcraft_app_NativeBridge_nativeRasterSetLayerOpacity`
+ * - `Java_com_animcraft_app_NativeBridge_nativeRasterDrawStroke`
+ * - `Java_com_animcraft_app_NativeBridge_nativeRasterDrawPolyline`
+ * - `Java_com_animcraft_app_NativeBridge_nativeRasterUndo`
+ * - `Java_com_animcraft_app_NativeBridge_nativeRasterRedo`
+ * - `Java_com_animcraft_app_NativeBridge_nativeRasterRender`
  *
  * Kelas ini memuat `libanimcraft_android.so` secara aman, menangkap
  * [UnsatisfiedLinkError], [SecurityException], maupun [Exception] lainnya,

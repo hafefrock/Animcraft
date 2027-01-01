@@ -14,8 +14,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 enum class StudioTab {
+    HOME,
     EDITOR,
-    PROYEK,
+    SETTINGS,
     ROADMAP,
     BRIDGE
 }
@@ -32,7 +33,7 @@ sealed interface FormValidationState {
 }
 
 data class AnimcraftUiState(
-    val selectedTab: StudioTab = StudioTab.EDITOR,
+    val selectedTab: StudioTab = StudioTab.HOME,
     val nameInput: String = ProjectInfo.SAMPLE.name,
     val fpsInput: String = ProjectInfo.SAMPLE.framesPerSecond.toString(),
     val widthInput: String = ProjectInfo.SAMPLE.width.toString(),
@@ -111,7 +112,7 @@ class AnimcraftViewModel(
         }
     }
 
-    fun validateProjectMetadata() {
+    fun validateProjectMetadata(): Boolean {
         val current = _uiState.value
         val fps = current.fpsInput.toIntOrNull()
         val width = current.widthInput.toIntOrNull()
@@ -125,7 +126,7 @@ class AnimcraftViewModel(
                     )
                 )
             }
-            return
+            return false
         }
 
         val outcome = when (val result = ProjectInfo.create(current.nameInput, fps, width, height)) {
@@ -134,6 +135,7 @@ class AnimcraftViewModel(
         }
 
         _uiState.update { it.copy(validationState = outcome) }
+        return outcome is FormValidationState.Valid
     }
 
     fun runCoreSelfTests() {

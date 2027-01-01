@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.animcraft.app.R
 import com.animcraft.app.data.AnimcraftCatalog
 import com.animcraft.app.data.RoadmapStage
+import com.animcraft.app.data.StageStatus
 import com.animcraft.app.ui.AnimcraftUiState
 import com.animcraft.app.ui.RoadmapFilter
 
@@ -56,34 +57,29 @@ fun RoadmapScreen(
     uiState: AnimcraftUiState,
     onFilterSelected: (RoadmapFilter) -> Unit,
     onStageClicked: (RoadmapStage) -> Unit,
-    onDismissStageDetail: () -> Unit
+    onDismissStageDetail: () -> Unit,
+    onBack: () -> Unit = {}
 ) {
     val activeStage = uiState.selectedStage
     BackHandler(enabled = activeStage != null) {
         onDismissStageDetail()
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("roadmap_screen_list"),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(R.string.roadmap_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = stringResource(R.string.roadmap_subtitle),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+    Column(modifier = Modifier.fillMaxSize()) {
+        SubPageHeader(
+            title = stringResource(R.string.roadmap_title),
+            subtitle = stringResource(R.string.roadmap_subtitle),
+            onBack = onBack,
+            backTestTag = "roadmap_back_button"
+        )
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("roadmap_screen_list"),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
 
         item {
             ProductPrincipleCard()
@@ -148,6 +144,7 @@ fun RoadmapScreen(
 
         item {
             Spacer(modifier = Modifier.height(8.dp))
+        }
         }
     }
 
@@ -216,10 +213,25 @@ private fun RoadmapStageCard(
     stage: RoadmapStage,
     onClick: () -> Unit
 ) {
-    val borderColor = if (stage.isActive) {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
-    } else {
-        MaterialTheme.colorScheme.outlineVariant
+    val borderColor = when (stage.status) {
+        StageStatus.COMPLETED -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.6f)
+        StageStatus.VERIFICATION_PENDING -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+        StageStatus.PLANNED -> MaterialTheme.colorScheme.outlineVariant
+    }
+    val cardContainer = when (stage.status) {
+        StageStatus.COMPLETED -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.22f)
+        StageStatus.VERIFICATION_PENDING -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
+        StageStatus.PLANNED -> MaterialTheme.colorScheme.surfaceContainer
+    }
+    val badgeBg = when (stage.status) {
+        StageStatus.COMPLETED -> MaterialTheme.colorScheme.tertiary
+        StageStatus.VERIFICATION_PENDING -> MaterialTheme.colorScheme.primary
+        StageStatus.PLANNED -> MaterialTheme.colorScheme.surfaceContainerHighest
+    }
+    val badgeFg = when (stage.status) {
+        StageStatus.COMPLETED -> MaterialTheme.colorScheme.onTertiary
+        StageStatus.VERIFICATION_PENDING -> MaterialTheme.colorScheme.onPrimary
+        StageStatus.PLANNED -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     Card(
@@ -228,13 +240,7 @@ private fun RoadmapStageCard(
             .clickable(onClick = onClick)
             .testTag("roadmap_stage_${stage.number}"),
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = if (stage.isActive) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
-            } else {
-                MaterialTheme.colorScheme.surfaceContainer
-            }
-        ),
+        colors = CardDefaults.cardColors(containerColor = cardContainer),
         border = BorderStroke(1.dp, borderColor)
     ) {
         Row(
@@ -245,11 +251,7 @@ private fun RoadmapStageCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Surface(
-                color = if (stage.isActive) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHighest
-                },
+                color = badgeBg,
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.size(44.dp)
             ) {
@@ -257,11 +259,7 @@ private fun RoadmapStageCard(
                     Text(
                         text = stage.number.toString().padStart(2, '0'),
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (stage.isActive) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
+                        color = badgeFg
                     )
                 }
             }
@@ -282,15 +280,30 @@ private fun RoadmapStageCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
-                    if (stage.isActive) {
+                    if (stage.status != StageStatus.PLANNED) {
+                        val chipBg = if (stage.status == StageStatus.COMPLETED) {
+                            MaterialTheme.colorScheme.tertiaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.primaryContainer
+                        }
+                        val chipFg = if (stage.status == StageStatus.COMPLETED) {
+                            MaterialTheme.colorScheme.onTertiaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        }
+                        val chipLabelRes = if (stage.status == StageStatus.COMPLETED) {
+                            R.string.status_completed
+                        } else {
+                            R.string.status_verification_pending
+                        }
                         Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
+                            color = chipBg,
                             shape = RoundedCornerShape(100.dp)
                         ) {
                             Text(
-                                text = stringResource(R.string.status_active),
+                                text = stringResource(chipLabelRes),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                color = chipFg,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
@@ -385,12 +398,28 @@ private fun StageDetailSheetContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            val statusBg = when (stage.status) {
+                StageStatus.COMPLETED -> MaterialTheme.colorScheme.tertiaryContainer
+                StageStatus.VERIFICATION_PENDING -> MaterialTheme.colorScheme.primaryContainer
+                StageStatus.PLANNED -> MaterialTheme.colorScheme.surfaceContainerHighest
+            }
+            val statusFg = when (stage.status) {
+                StageStatus.COMPLETED -> MaterialTheme.colorScheme.onTertiaryContainer
+                StageStatus.VERIFICATION_PENDING -> MaterialTheme.colorScheme.onPrimaryContainer
+                StageStatus.PLANNED -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            val statusIconTint = when (stage.status) {
+                StageStatus.COMPLETED -> MaterialTheme.colorScheme.tertiary
+                StageStatus.VERIFICATION_PENDING -> MaterialTheme.colorScheme.primary
+                StageStatus.PLANNED -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            val statusLabelRes = when (stage.status) {
+                StageStatus.COMPLETED -> R.string.status_completed
+                StageStatus.VERIFICATION_PENDING -> R.string.status_verification_pending
+                StageStatus.PLANNED -> R.string.status_planned
+            }
             Surface(
-                color = if (stage.isActive) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHighest
-                },
+                color = statusBg,
                 shape = RoundedCornerShape(100.dp)
             ) {
                 Row(
@@ -399,34 +428,24 @@ private fun StageDetailSheetContent(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(
-                        imageVector = if (stage.isActive) {
+                        imageVector = if (stage.status == StageStatus.COMPLETED) {
                             Icons.Filled.CheckCircle
                         } else {
                             Icons.Filled.Schedule
                         },
                         contentDescription = null,
-                        tint = if (stage.isActive) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+                        tint = statusIconTint,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
                         text = stringResource(R.string.stage_badge, stage.number),
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (stage.isActive) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
+                        color = statusFg
                     )
                 }
             }
             Text(
-                text = stringResource(
-                    if (stage.isActive) R.string.status_active else R.string.status_planned
-                ),
+                text = stringResource(statusLabelRes),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

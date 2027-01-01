@@ -111,3 +111,13 @@ Checklist verifikasi perangkat untuk menerima Tahap 2:
 8. Rotasi layar, pause/resume, dan kembali ke editor tidak menyebabkan Surface atau dokumen crash.
 
 Tahap 2 berstatus **implementasi dan CI selesai; verifikasi perangkat tertunda**. Setelah checklist di atas berhasil pada APK terbaru, Tahap 2 dapat ditandai selesai. CI hijau membuktikan pemeriksaan otomatis/build, bukan perilaku gesture dan rendering pada perangkat fisik.
+
+## Pembaruan Kotlin/Compose (sesi Google AI Studio)
+
+Perubahan terbatas pada lapisan Android Kotlin/Compose dan unit test JVM (kode Rust, kontrak JNI, dan workflow CI tidak diubah):
+- `EditorScreen.kt`: memanggil `host.requestRasterRender(documentHandle)` saat memindahkan urutan layer naik/turun (sebelumnya perubahan urutan tidak langsung dirender ulang), menghindari pembacaan state layer lama saat mengubah opacity, membedakan ikon Penghapus (`AutoFixNormal`) dari tombol hapus layer, dan memperluas area sentuh kontrol aksi layer serta 8 pilihan warna menjadi minimal `48.dp`.
+- `EditorStateLogic.kt` + `EditorLogicTest.kt`: memisahkan logika viewport zoom/pinch/Fit, pemetaan koordinat sentuh ke dokumen `2048×2048`, dan operasi state layer (termasuk pencegahan nama layer duplikat) agar dapat diuji di JVM.
+- `AnimcraftCatalog.kt`, `RoadmapScreen.kt`, `BridgeScreen.kt`, `NativeBridge.kt` (KDoc), dan `strings.xml`: menyinkronkan tampilan 17 tahap (`0–16`), status faktual Tahap 0–2, serta daftar seluruh 21 simbol JNI.
+- Pembersihan API Compose deprecated: `Icons.AutoMirrored.*.AltRoute`, `Icons.AutoMirrored.Filled.ArrowBack`, `EditorTool.entries`, dan `LocalClipboard`.
+- Verifikasi lokal di lingkungan tanpa `cargo`/NDK/`.git`/perangkat: `compile_applet` berhasil dan `./gradlew :app:testDebugUnitTest` lulus **28/28** (`AnimcraftCoreTest`: 12, `EditorLogicTest`: 8, `GlesSurfaceControllerTest`: 8). Status verifikasi perangkat Tahap 2 tetap **tertunda** sampai perubahan ini disinkronkan ke GitHub, CI selesai, dan diuji di perangkat fisik.
+

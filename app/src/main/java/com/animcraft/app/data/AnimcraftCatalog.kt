@@ -1,12 +1,23 @@
 package com.animcraft.app.data
 
+/** Status faktual satu tahap pada `ROADMAP.md` Animcraft. */
+enum class StageStatus {
+    COMPLETED,
+    VERIFICATION_PENDING,
+    PLANNED
+}
+
 /** Satu tahap resmi pada `ROADMAP.md` Animcraft. */
 data class RoadmapStage(
     val number: Int,
     val name: String,
     val criteria: String,
-    val isActive: Boolean = false
-)
+    val status: StageStatus = StageStatus.PLANNED
+) {
+    /** Tahap yang sudah selesai atau sedang menunggu verifikasi perangkat. */
+    val isActive: Boolean
+        get() = status != StageStatus.PLANNED
+}
 
 /** Satu target ABI Android dari `docs/android-native-bridge.md`. */
 data class AbiTargetSpec(
@@ -16,7 +27,7 @@ data class AbiTargetSpec(
     val minApi: Int = 21
 )
 
-/** Data statis resmi dari dokumentasi repository Animcraft. */
+/** Data statis resmi yang disinkronkan dengan `ROADMAP.md` dan `docs/AI_HANDOFF.md`. */
 object AnimcraftCatalog {
 
     val roadmapStages: List<RoadmapStage> = listOf(
@@ -24,17 +35,19 @@ object AnimcraftCatalog {
             number = 0,
             name = "Fondasi proyek dan integrasi Android",
             criteria = "Struktur repo, workspace Rust, kerangka Android, CI dasar, dan dokumentasi build tervalidasi",
-            isActive = true
+            status = StageStatus.COMPLETED
         ),
         RoadmapStage(
             number = 1,
             name = "Abstraksi GPU dan renderer 2D",
-            criteria = "Inisialisasi GPU, surface Android, pipeline 2D, dan uji render dasar"
+            criteria = "GLES2 aktif saat ini; renderer interface disiapkan agar Skia dapat menjadi backend utama setelah prototype ARM64/ARM32, surface lifecycle, visual/performance parity, packaging, dan uji perangkat lulus",
+            status = StageStatus.COMPLETED
         ),
         RoadmapStage(
             number = 2,
             name = "Gambar raster dan sistem layer",
-            criteria = "Kanvas raster, brush dasar, layer, undo/redo"
+            criteria = "Kanvas raster, brush dasar, layer, undo/redo (menunggu verifikasi perangkat APK terbaru)",
+            status = StageStatus.VERIFICATION_PENDING
         ),
         RoadmapStage(
             number = 3,
@@ -44,12 +57,12 @@ object AnimcraftCatalog {
         RoadmapStage(
             number = 4,
             name = "Keyframe dan tween",
-            criteria = "Keyframe, interpolasi, easing, playback"
+            criteria = "Keyframe, interpolasi, easing, playback; model track dapat menggerakkan properti elemen SVG"
         ),
         RoadmapStage(
             number = 5,
-            name = "Renderer vektor",
-            criteria = "Path, stroke, fill, transformasi"
+            name = "Renderer vektor dan SVG animation",
+            criteria = "Path, stroke, fill, transformasi, impor SVG yang editable, identitas/hierarki elemen, playback SVG melalui timeline Animcraft, importer subset SMIL/CSS, serta laporan fitur yang tidak didukung"
         ),
         RoadmapStage(
             number = 6,
@@ -89,17 +102,22 @@ object AnimcraftCatalog {
         RoadmapStage(
             number = 13,
             name = "Ekspor video",
-            criteria = "Render frame, encoding Android, ekspor video"
+            criteria = "Render frame melalui renderer Animcraft, FFmpeg media pipeline, audio/video encoding dan muxing, ekspor video"
         ),
         RoadmapStage(
             number = 14,
-            name = "UI editor lengkap",
-            criteria = "Workspace editor, panel, tool, timeline, manajemen aset"
+            name = "JavaScript runtime dan extension API",
+            criteria = "Engine terpilih setelah prototype Android ARM64/ARM32; plugin sandbox/capabilities; API terversi untuk project, scene, timeline, SVG, tools, effects, events, dan declarative UI contributions"
         ),
         RoadmapStage(
             number = 15,
+            name = "UI editor lengkap",
+            criteria = "Workspace editor, panel, tool, timeline, manajemen aset, serta UI extension yang dirender Kotlin"
+        ),
+        RoadmapStage(
+            number = 16,
             name = "Optimasi dan stabilisasi",
-            criteria = "Kinerja, kompatibilitas perangkat, crash testing, rilis"
+            criteria = "Kinerja, kompatibilitas perangkat, crash testing, keamanan plugin, rilis"
         )
     )
 
@@ -127,10 +145,10 @@ object AnimcraftCatalog {
     )
 
     val bridgeLimitations: List<String> = listOf(
-        "Binding hanya menyediakan pemeriksaan versi format proyek.",
-        "Workflow CI menguji cross-compilation dan keberadaan file .so, bukan pemasangan atau pemanggilan JNI di perangkat Android.",
-        "Verifikasi pemanggilan Kotlin ↔ Rust pada perangkat/emulator masih diperlukan.",
-        "Build host dan unit test tidak membuktikan library sudah berjalan di Android."
+        "Binding native mencakup 21 simbol: 1 inti (Tahap 0), 7 GLES2 (Tahap 1), dan 13 raster/layer (Tahap 2).",
+        "GLES2 adalah renderer aktif saat ini; Skia, FFmpeg, runtime JavaScript, penyimpanan persisten, dan timeline belum terintegrasi.",
+        "Pemulihan EGL context loss alami dan checklist perangkat Tahap 2 masih memerlukan pengujian pada perangkat fisik.",
+        "Build host dan unit test JVM tidak membuktikan library .so berjalan dengan benar di perangkat Android."
     )
 
     val hostCheckCommands: List<String> = listOf(

@@ -70,11 +70,21 @@ class AnimcraftCoreTest {
     }
 
     @Test
-    fun roadmap_berisi_tahap_0_sampai_15() {
-        assertEquals(16, AnimcraftCatalog.roadmapStages.size)
-        assertEquals(0, AnimcraftCatalog.roadmapStages.first().number)
-        assertEquals(15, AnimcraftCatalog.roadmapStages.last().number)
-        assertTrue(AnimcraftCatalog.roadmapStages.first().isActive)
+    fun roadmap_berisi_tahap_0_sampai_16_sesuai_status_aktual() {
+        val stages = AnimcraftCatalog.roadmapStages
+        assertEquals(17, stages.size)
+        assertEquals(0, stages.first().number)
+        assertEquals(16, stages.last().number)
+        assertEquals(com.animcraft.app.data.StageStatus.COMPLETED, stages[0].status)
+        assertEquals(com.animcraft.app.data.StageStatus.COMPLETED, stages[1].status)
+        assertEquals(com.animcraft.app.data.StageStatus.VERIFICATION_PENDING, stages[2].status)
+        assertTrue(stages.drop(3).all { it.status == com.animcraft.app.data.StageStatus.PLANNED })
+
+        val allSymbols = listOf(NativeBridge.JNI_SYMBOL) +
+            NativeBridge.RENDERER_JNI_SYMBOLS +
+            NativeBridge.RASTER_JNI_SYMBOLS
+        assertEquals(21, allSymbols.size)
+        assertEquals(21, allSymbols.toSet().size)
     }
 
     @Test

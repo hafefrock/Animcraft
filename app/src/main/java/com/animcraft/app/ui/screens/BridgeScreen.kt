@@ -36,14 +36,17 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import android.content.ClipData
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import com.animcraft.app.NativeBridge
 import com.animcraft.app.R
 import com.animcraft.app.data.AbiTargetSpec
@@ -55,32 +58,28 @@ import com.animcraft.app.ui.components.GlesRendererTestCard
 fun BridgeScreen(
     uiState: AnimcraftUiState,
     onCheckVersion: () -> Unit,
-    onShowMessage: (String) -> Unit
+    onShowMessage: (String) -> Unit,
+    onBack: () -> Unit = {}
 ) {
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     val copiedMessage = stringResource(R.string.bridge_symbol_copied)
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("bridge_screen_list"),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(R.string.bridge_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = stringResource(R.string.bridge_subtitle),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+    Column(modifier = Modifier.fillMaxSize()) {
+        SubPageHeader(
+            title = stringResource(R.string.bridge_title),
+            subtitle = stringResource(R.string.bridge_subtitle),
+            onBack = onBack,
+            backTestTag = "bridge_back_button"
+        )
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("bridge_screen_list"),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
 
         item {
             BridgeStatusCard(
@@ -96,8 +95,12 @@ fun BridgeScreen(
         item {
             BridgeContractCard(
                 onCopySymbol = {
-                    clipboard.setText(AnnotatedString(NativeBridge.JNI_SYMBOL))
-                    onShowMessage(copiedMessage)
+                    scope.launch {
+                        clipboard.setClipEntry(
+                            ClipEntry(ClipData.newPlainText("JNI symbol", NativeBridge.JNI_SYMBOL))
+                        )
+                        onShowMessage(copiedMessage)
+                    }
                 }
             )
         }
@@ -116,6 +119,7 @@ fun BridgeScreen(
 
         item {
             Spacer(modifier = Modifier.height(8.dp))
+        }
         }
     }
 }
@@ -408,6 +412,59 @@ private fun BridgeContractCard(onCopySymbol: () -> Unit) {
                         )
                     }
                 }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            val totalSymbols = 1 + NativeBridge.RENDERER_JNI_SYMBOLS.size + NativeBridge.RASTER_JNI_SYMBOLS.size
+            Text(
+                text = stringResource(
+                    R.string.bridge_all_symbols_summary,
+                    totalSymbols,
+                    NativeBridge.RENDERER_JNI_SYMBOLS.size,
+                    NativeBridge.RASTER_JNI_SYMBOLS.size
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+
+            JniSymbolGroup(
+                title = stringResource(R.string.bridge_renderer_symbols_label),
+                symbols = NativeBridge.RENDERER_JNI_SYMBOLS
+            )
+            JniSymbolGroup(
+                title = stringResource(R.string.bridge_raster_symbols_label),
+                symbols = NativeBridge.RASTER_JNI_SYMBOLS
+            )
+        }
+    }
+}
+
+@Composable
+private fun JniSymbolGroup(
+    title: String,
+    symbols: List<String>
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.small,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            symbols.forEach { symbol ->
+                Text(
+                    text = symbol.removePrefix("Java_com_animcraft_app_NativeBridge_"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

@@ -1,0 +1,96 @@
+name: Full Verification Summary
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verify-rust:
+    name: Verify Rust core (fmt, clippy, unit & doc tests)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run workspace tests
+        run: cargo test --workspace --all-targets
+
+      - name: Run doc tests
+        run: cargo test --workspace --doc
+
+      - name: Write Rust summary
+        if: always()
+        run: |
+          {
+            echo "### Rust Core Verification"
+            echo "- \`cargo fmt --all -- --check\`"
+            echo "- \`cargo clippy --workspace --all-targets -- -D warnings\`"
+            echo "- \`cargo test --workspace --all-targets\`"
+            echo "- \`cargo test --workspace --doc\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  verify-android:
+    name: Verify Android unit tests and packaged native ABIs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+
+      - name: Create local debug signing key
+        run: |
+          keytool -genkeypair -v \
+            -keystore debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests and assemble debug APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+
+      - name: Verify both native ABIs inside APK
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -l "$APK" | grep "lib/arm64-v8a/libanimcraft_android.so"
+          unzip -l "$APK" | grep "lib/armeabi-v7a/libanimcraft_android.so"
+          {
+            echo "### Android Verification"
+            echo "- Unit tests (\`:app:testDebugUnitTest\`) & APK build (\`:app:assembleDebug\`) executed."
+            echo "- Verified both \`arm64-v8a\` and \`armeabi-v7a\` \`libanimcraft_android.so\` inside APK."
+          } >> "$GITHUB_STEP_SUMMARY"
