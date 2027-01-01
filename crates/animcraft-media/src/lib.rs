@@ -18,7 +18,10 @@ impl Rational {
         if numerator == 0 || denominator == 0 {
             return Err(MediaError::InvalidRational);
         }
-        Ok(Self { numerator, denominator })
+        Ok(Self {
+            numerator,
+            denominator,
+        })
     }
 }
 
@@ -50,13 +53,29 @@ impl VideoFrame {
         if rgba8.len() != expected {
             return Err(MediaError::FrameDataLengthMismatch);
         }
-        Ok(Self { width, height, presentation_time_us, rgba8 })
+        Ok(Self {
+            width,
+            height,
+            presentation_time_us,
+            rgba8,
+        })
     }
 
-    pub const fn width(&self) -> u32 { self.width }
-    pub const fn height(&self) -> u32 { self.height }
-    pub const fn presentation_time_us(&self) -> u64 { self.presentation_time_us }
-    pub fn rgba8(&self) -> &[u8] { &self.rgba8 }
+    pub const fn width(&self) -> u32 {
+        self.width
+    }
+
+    pub const fn height(&self) -> u32 {
+        self.height
+    }
+
+    pub const fn presentation_time_us(&self) -> u64 {
+        self.presentation_time_us
+    }
+
+    pub fn rgba8(&self) -> &[u8] {
+        &self.rgba8
+    }
 }
 
 /// Container-neutral video export settings.
@@ -82,7 +101,12 @@ impl VideoExportConfig {
         if video_bitrate_bits_per_second == 0 {
             return Err(MediaError::InvalidBitrate);
         }
-        Ok(Self { width, height, frame_rate, video_bitrate_bits_per_second })
+        Ok(Self {
+            width,
+            height,
+            frame_rate,
+            video_bitrate_bits_per_second,
+        })
     }
 }
 
@@ -123,18 +147,25 @@ mod tests {
 
     #[test]
     fn menolak_data_frame_dengan_panjang_salah() {
-        assert_eq!(VideoFrame::new(2, 1, 0, vec![0; 7]), Err(MediaError::FrameDataLengthMismatch));
+        assert_eq!(
+            VideoFrame::new(2, 1, 0, vec![0; 7]),
+            Err(MediaError::FrameDataLengthMismatch)
+        );
     }
 
     #[test]
     fn menolak_dimensi_frame_nol() {
-        assert_eq!(VideoFrame::new(0, 1, 0, Vec::new()), Err(MediaError::InvalidDimensions));
+        assert_eq!(
+            VideoFrame::new(0, 1, 0, Vec::new()),
+            Err(MediaError::InvalidDimensions)
+        );
     }
 
     #[test]
     fn membuat_konfigurasi_ekspor_valid() {
         let fps = Rational::new(24, 1).expect("frame rate valid");
-        let config = VideoExportConfig::new(1920, 1080, fps, 8_000_000).expect("export config valid");
+        let config =
+            VideoExportConfig::new(1920, 1080, fps, 8_000_000).expect("export config valid");
         assert_eq!(config.frame_rate, fps);
         assert_eq!(config.width, 1920);
     }
@@ -147,6 +178,9 @@ mod tests {
     #[test]
     fn menolak_bitrate_nol() {
         let fps = Rational::new(30, 1).expect("frame rate valid");
-        assert_eq!(VideoExportConfig::new(1280, 720, fps, 0), Err(MediaError::InvalidBitrate));
+        assert_eq!(
+            VideoExportConfig::new(1280, 720, fps, 0),
+            Err(MediaError::InvalidBitrate)
+        );
     }
 }
