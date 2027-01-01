@@ -27,7 +27,7 @@ pub trait RendererBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::renderer2d::{Color, Renderer2D, Rect};
+    use crate::renderer2d::{Color, Rect, Renderer2D};
 
     struct RecordingBackend {
         kind: RendererBackendKind,
@@ -51,7 +51,12 @@ mod tests {
         let mut builder = Renderer2D::new(64, 64).expect("viewport valid");
         builder
             .fill_rect(
-                Rect { x: 0.0, y: 0.0, width: 16.0, height: 16.0 },
+                Rect {
+                    x: 0.0,
+                    y: 0.0,
+                    width: 16.0,
+                    height: 16.0,
+                },
                 Color::WHITE,
             )
             .expect("rectangle valid");
@@ -79,7 +84,10 @@ mod tests {
             submitted_frames: 0,
         };
 
-        assert_eq!(backend.render_frame(&frame), Err(BackendError::InvalidFrame));
+        assert_eq!(
+            backend.render_frame(&frame),
+            Err(BackendError::InvalidFrame)
+        );
         assert_eq!(backend.submitted_frames, 0);
     }
 }
