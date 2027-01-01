@@ -316,8 +316,8 @@ fun EditorScreen(onBack: () -> Unit) {
                                         .pointerInput(documentHandle, activeLayerId, selectedTool, selectedColor, brushDiameter) {
                                             val gesturePoints = mutableListOf<Float>()
                                             fun appendCanvasPoint(x: Float, y: Float) {
-                                                val localX = x.coerceIn(0f, size.width)
-                                                val localY = y.coerceIn(0f, size.height)
+                                                val localX = x.coerceIn(0f, size.width.toFloat())
+                                                val localY = y.coerceIn(0f, size.height.toFloat())
                                                 gesturePoints.add((localX / size.width * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f))
                                                 gesturePoints.add((localY / size.height * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f))
                                                 previewPoints.add(Offset(localX, localY))
