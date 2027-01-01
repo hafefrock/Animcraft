@@ -96,6 +96,36 @@ impl StrokeCommand {
     }
 }
 
+
+/// Menggambar satu rangkaian titik sebagai satu perintah undo.
+pub fn draw_polyline(
+    image: &mut RasterImage,
+    brush: Brush,
+    points: &[[f32; 2]],
+) -> Result<StrokeCommand, BrushError> {
+    if points.is_empty() {
+        return Ok(StrokeCommand::default());
+    }
+    if points.len() == 1 {
+        return draw_stroke(image, brush, points[0], points[0]);
+    }
+
+    let mut original = BTreeMap::new();
+    for pair in points.windows(2) {
+        let segment = draw_stroke(image, brush, pair[0], pair[1])?;
+        for change in segment.changes {
+            original.entry((change.x, change.y))
+                .and_modify(|entry: &mut (Rgba8, Rgba8)| entry.1 = change.after)
+                .or_insert((change.before, change.after));
+        }
+    }
+
+    let changes = original.into_iter().filter_map(|((x, y), (before, after))| {
+        (before != after).then_some(PixelChange { x, y, before, after })
+    }).collect();
+    Ok(StrokeCommand { changes })
+}
+
 /// Menggambar satu garis brush dan mengembalikan perintah undo yang ringkas.
 ///
 /// Koordinat berada pada ruang piksel gambar; (0,0) adalah pusat piksel kiri atas.
