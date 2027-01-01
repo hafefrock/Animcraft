@@ -1,6 +1,6 @@
 //! Dokumen raster tingkat aplikasi dengan satu riwayat undo/redo terpadu.
 
-use crate::drawing::{draw_stroke, Brush, BrushError};
+use crate::drawing::{draw_polyline, draw_stroke, Brush, BrushError};
 use crate::history::{ProjectCommand, ProjectHistory, ProjectHistoryError};
 use crate::raster::{
     LayerCommand, LayerId, LayerStack, LayerStackError, RasterImage, RasterImageError,
@@ -163,6 +163,20 @@ impl RasterDocument {
         Ok(changed)
     }
 
+    pub fn draw_polyline(
+        &mut self,
+        id: LayerId,
+        brush: Brush,
+        points: &[[f32; 2]],
+    ) -> Result<usize, RasterDocumentError> {
+        let layer = self.layers.layer_mut(id)
+            .ok_or(RasterDocumentError::Layer(LayerStackError::InvalidIndex))?;
+        let command = draw_polyline(layer.image_mut(), brush, points)?;
+        let changed = command.changed_pixel_count();
+        self.history.push(ProjectCommand::Stroke { layer_id: id, command });
+        Ok(changed)
+    }
+
     pub fn undo(&mut self) -> Result<bool, RasterDocumentError> {
         Ok(self.history.undo(&mut self.layers)?)
     }
@@ -263,6 +277,24 @@ mod tests {
             document.composite().expect("composite valid").pixel(0, 0),
             Ok(Rgba8::TRANSPARENT)
         );
+    }
+
+    #[test]
+    fn satu_polyline_menjadi_satu_langkah_undo_dan_redo() {
+        let mut document = RasterDocument::new(16, 4, 8).expect("dokumen valid");
+        let layer = document.add_layer("Ink").expect("layer valid");
+        let brush = Brush::new(1, Rgba8::rgba(220, 30, 40, 255)).expect("brush valid");
+        document.draw_polyline(layer, brush, &[[1.0, 1.0], [5.0, 1.0], [5.0, 3.0]])
+            .expect("polyline valid");
+        assert_eq!(document.history_len(), 2);
+        assert!(document.undo().expect("undo polyline"));
+        let image = document.layers().layer(layer).expect("layer ada").image();
+        assert_eq!(image.pixel(1, 1), Ok(Rgba8::TRANSPARENT));
+        assert_eq!(image.pixel(5, 3), Ok(Rgba8::TRANSPARENT));
+        assert!(document.redo().expect("redo polyline"));
+        let image = document.layers().layer(layer).expect("layer ada").image();
+        assert_eq!(image.pixel(1, 1), Ok(Rgba8::rgba(220, 30, 40, 255)));
+        assert_eq!(image.pixel(5, 3), Ok(Rgba8::rgba(220, 30, 40, 255)));
     }
 
     #[test]
