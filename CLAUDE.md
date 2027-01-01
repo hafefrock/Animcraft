@@ -1,4 +1,6 @@
-# Panduan Claude AI — Animcraft
+# Panduan AI Coding — Animcraft
+
+Dokumen ini berlaku untuk Claude dan AI coding lain. Untuk instruksi handoff lengkap lintas-platform, baca [`docs/AI_HANDOFF.md`](docs/AI_HANDOFF.md). Untuk penggunaan Google AI Studio, baca [`docs/GOOGLE_AI_STUDIO.md`](docs/GOOGLE_AI_STUDIO.md).
 
 ## Identitas proyek
 Animcraft adalah studio animasi Android **2D-first**. Repository utama: `hafefrock/Animcraft`, branch kerja: `main`.
@@ -41,6 +43,13 @@ cargo test --workspace --all-targets
 
 ## Prioritas terdekat
 Selesaikan validasi Tahap 2. Setelah gerbang perangkat lulus, lanjutkan Tahap 3: model timeline/frame-by-frame, exposure, onion skin, playback clock, dan tes core terlebih dahulu. Jangan mulai dengan membuat UI timeline palsu. Desain dan implementasi UI dilakukan setelah model dan kontraknya jelas.
+
+## Aturan handoff lintas-AI
+- Repository `hafefrock/Animcraft` pada GitHub adalah sumber kebenaran tunggal.
+- Jangan membuat ulang proyek sebagai React/web app atau mengganti stack Rust + Kotlin/Compose + JNI.
+- Jangan mengedit `main` secara bersamaan dari beberapa AI. Periksa commit HEAD dan diff sebelum sinkronisasi.
+- Jika lingkungan AI tidak mendukung Rust/NDK/JNI build penuh, batasi pekerjaan pada audit/review atau patch terarah dan nyatakan keterbatasan toolchain.
+- Untuk prosedur Google AI Studio, ikuti `docs/GOOGLE_AI_STUDIO.md`.
 
 ## Cara melaporkan progres
 Untuk setiap sesi, laporkan commit SHA, file yang diubah, tes yang benar-benar dijalankan, hasil CI, artifact APK jika tersedia, keterbatasan, dan tindakan yang masih harus dilakukan pengguna. Jangan mengklaim akses perangkat atau verifikasi yang tidak dilakukan.
