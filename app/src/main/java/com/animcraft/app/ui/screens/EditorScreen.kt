@@ -25,6 +25,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PanTool
@@ -34,6 +37,10 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -73,7 +80,8 @@ private enum class EditorTool(val label: String) {
 private data class EditorLayerState(
     val id: Long,
     val name: String,
-    val visible: Boolean = true
+    val visible: Boolean = true,
+    val opacity: Int = 255
 )
 
 @Composable
@@ -91,6 +99,8 @@ fun EditorScreen(onBack: () -> Unit) {
     var zoom by remember { mutableFloatStateOf(1f) }
     var panX by remember { mutableFloatStateOf(0f) }
     var panY by remember { mutableFloatStateOf(0f) }
+    var renameLayerId by remember { mutableStateOf(0L) }
+    var renameValue by remember { mutableStateOf("") }
     val latestDocumentHandle by rememberUpdatedState(documentHandle)
 
     DisposableEffect(lifecycleOwner, host) {
@@ -395,6 +405,57 @@ fun EditorScreen(onBack: () -> Unit) {
                         }
                     }
                 }
+                val selectedLayerIndex = editorLayers.indexOfFirst { it.id == activeLayerId }
+                val selectedLayer = editorLayers.getOrNull(selectedLayerIndex)
+                if (selectedLayer != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("${selectedLayer.name}", style = MaterialTheme.typography.labelMedium)
+                        IconButton(
+                            onClick = { renameLayerId = selectedLayer.id; renameValue = selectedLayer.name },
+                            modifier = Modifier.size(34.dp).testTag("editor_layer_rename")
+                        ) { Icon(Icons.Filled.Edit, contentDescription = "Ubah nama layer", modifier = Modifier.size(18.dp)) }
+                        OutlinedButton(
+                            onClick = {
+                                val target = selectedLayerIndex + 1
+                                if (target < editorLayers.size && bridge.nativeRasterMoveLayer(documentHandle, selectedLayer.id, target)) {
+                                    editorLayers.removeAt(selectedLayerIndex)
+                                    editorLayers.add(target, selectedLayer)
+                                    message = "${selectedLayer.name} dipindah ke atas"
+                                } else message = "Layer sudah paling atas atau gagal dipindah"
+                            },
+                            enabled = selectedLayerIndex < editorLayers.lastIndex,
+                            modifier = Modifier.testTag("editor_layer_move_up")
+                        ) { Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Naik") }
+                        OutlinedButton(
+                            onClick = {
+                                val target = selectedLayerIndex - 1
+                                if (target >= 0 && bridge.nativeRasterMoveLayer(documentHandle, selectedLayer.id, target)) {
+                                    editorLayers.removeAt(selectedLayerIndex)
+                                    editorLayers.add(target, selectedLayer)
+                                    message = "${selectedLayer.name} dipindah ke bawah"
+                                } else message = "Layer sudah paling bawah atau gagal dipindah"
+                            },
+                            enabled = selectedLayerIndex > 0,
+                            modifier = Modifier.testTag("editor_layer_move_down")
+                        ) { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Turun") }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Opacity", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(54.dp))
+                        Slider(
+                            value = selectedLayer.opacity / 255f,
+                            onValueChange = { value ->
+                                val opacity = (value * 255).toInt().coerceIn(0, 255)
+                                if (bridge.nativeRasterSetLayerOpacity(documentHandle, selectedLayer.id, opacity)) {
+                                    val index = editorLayers.indexOfFirst { it.id == selectedLayer.id }
+                                    if (index >= 0) editorLayers[index] = selectedLayer.copy(opacity = opacity)
+                                    host.requestRasterRender(documentHandle)
+                                }
+                            },
+                            modifier = Modifier.weight(1f).testTag("editor_layer_opacity")
+                        )
+                        Text("${(selectedLayer.opacity / 255f * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(38.dp))
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Movie, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(7.dp))
@@ -402,6 +463,38 @@ fun EditorScreen(onBack: () -> Unit) {
                     Text("Animasi · tahap berikutnya", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+        }
+        if (renameLayerId > 0L) {
+            AlertDialog(
+                onDismissRequest = { renameLayerId = 0L },
+                title = { Text("Ubah nama layer") },
+                text = {
+                    OutlinedTextField(
+                        value = renameValue,
+                        onValueChange = { renameValue = it.take(48) },
+                        singleLine = true,
+                        label = { Text("Nama layer") }
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            val name = renameValue.trim()
+                            if (name.isNotEmpty() && bridge.nativeRasterRenameLayer(documentHandle, renameLayerId, name)) {
+                                val index = editorLayers.indexOfFirst { it.id == renameLayerId }
+                                if (index >= 0) editorLayers[index] = editorLayers[index].copy(name = name)
+                                message = "Nama layer diperbarui"
+                            } else {
+                                message = "Nama layer tidak valid atau gagal disimpan"
+                            }
+                            renameLayerId = 0L
+                        }
+                    ) { Text("Simpan") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { renameLayerId = 0L }) { Text("Batal") }
+                }
+            )
         }
     }
 }
