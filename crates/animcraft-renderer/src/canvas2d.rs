@@ -7,7 +7,7 @@
 pub const MAX_CANVAS_COMMANDS_PER_BATCH: usize = 65_536;
 
 /// Canvas-compatible path and drawing operations supported by the initial host API.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Canvas2DCommand {
     Save,
     Restore,
