@@ -88,12 +88,12 @@ Yang sudah dihubungkan:
 - Dokumen raster 2048×2048 dibuat melalui JNI dengan satu layer awal.
 - Brush dan eraser mengirim segmen stroke ke dokumen native; ukuran dapat diatur melalui slider 1–128 px.
 - Undo/redo memanggil history dokumen native.
-- Tambah layer membuat layer native baru dan menjadikannya layer aktif. Layer dapat dipilih, disembunyikan/ditampilkan, diganti nama, dipindah urutan, dan diatur opacity-nya.
+- Tambah layer membuat layer native baru dan menjadikannya layer aktif. Layer dapat dipilih, dihapus (selama masih ada layer lain), disembunyikan/ditampilkan, diganti nama, dipindah urutan, dan diatur opacity-nya.
 - Zoom tombol, Fit, serta Hand pan/pinch mengubah transformasi viewport; zoom pinch mempertahankan titik fokus gesture.
 - Canvas tetap persegi dan memakai ukuran maksimum yang tersedia pada area kerja tanpa mendistorsi rasio.
 
 Yang belum menjadi bagian tahap ini atau belum lengkap:
-- Thumbnail dan penguncian layer belum tersedia; daftar layer, visibility, rename, reorder, dan opacity sudah dihubungkan.
+- Thumbnail dan penguncian layer belum tersedia; daftar layer, tambah/hapus, visibility, rename, reorder, dan opacity sudah dihubungkan.
 - Penyimpanan/pembukaan dokumen proyek.
 - Selection, transform, fill, pressure/tilt stylus, dan brush properties UI.
 - Timeline dan playback animasi.
