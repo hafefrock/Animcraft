@@ -19,6 +19,12 @@ JavaScript adalah bahasa scripting dan ekstensi resmi Animcraft untuk plugin, au
 - JavaScript: arsitektur runtime, API ekstensi, dan kandidat engine dicatat di `docs/javascript-runtime-extension-architecture.md`. QuickJS-NG melalui rquickjs dan Boa masih kandidat prototype; belum ada engine atau dependency yang ditambahkan.
 - Tahap 3 dan seterusnya: belum dimulai.
 
+## Dokumen handoff dan status CI
+
+- Panduan lintas-AI (Claude, Gemini, dan AI coding lain): `docs/AI_HANDOFF.md`.
+- Panduan Google AI Studio Build dan sinkronisasi GitHub: `docs/GOOGLE_AI_STUDIO.md`.
+- Commit kode dasar `2892e20a8574f289e10722ad77a81d90b727656b` telah lulus Rust CI, Android Native CI, dan Android APK Build pada 1 Januari 2027. Hasil: [Rust CI](https://github.com/hafefrock/Animcraft/actions/runs/53134044978), [Android Native CI](https://github.com/hafefrock/Animcraft/actions/runs/53134044972), [APK Build](https://github.com/hafefrock/Animcraft/actions/runs/53134044939). Periksa workflow terbaru sebelum menganggap commit tersebut masih HEAD.
+
 ## Tahapan
 
 | Tahap | Nama | Kriteria utama |
