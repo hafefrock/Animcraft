@@ -1514,13 +1514,25 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRasterDrawPolyl
         return JNI_FALSE;
     };
     let (Ok(diameter), Ok(red), Ok(green), Ok(blue), Ok(alpha)) = (
-        u32::try_from(diameter), u8::try_from(red), u8::try_from(green),
-        u8::try_from(blue), u8::try_from(alpha),
-    ) else { return JNI_FALSE; };
-    let Ok(length) = env.get_array_length(&coordinates) else { return JNI_FALSE; };
-    if length < 2 || length % 2 != 0 || length > 200_000 { return JNI_FALSE; }
+        u32::try_from(diameter),
+        u8::try_from(red),
+        u8::try_from(green),
+        u8::try_from(blue),
+        u8::try_from(alpha),
+    ) else {
+        return JNI_FALSE;
+    };
+    let Ok(length) = env.get_array_length(&coordinates) else {
+        return JNI_FALSE;
+    };
+    if length < 2 || length % 2 != 0 || length > 200_000 {
+        return JNI_FALSE;
+    }
     let mut values = vec![0.0f32; length as usize];
-    if env.get_float_array_region(&coordinates, 0, &mut values).is_err() {
+    if env
+        .get_float_array_region(&coordinates, 0, &mut values)
+        .is_err()
+    {
         return JNI_FALSE;
     }
     let points: Vec<[f32; 2]> = values.chunks_exact(2).map(|p| [p[0], p[1]]).collect();
@@ -1529,10 +1541,17 @@ pub extern "system" fn Java_com_animcraft_app_NativeBridge_nativeRasterDrawPolyl
     } else {
         Brush::new(diameter, Rgba8::rgba(red, green, blue, alpha))
     };
-    let Ok(brush) = brush else { return JNI_FALSE; };
+    let Ok(brush) = brush else {
+        return JNI_FALSE;
+    };
     with_raster_document(handle, |document| {
-        if document.draw_polyline(id, brush, &points).is_ok() { JNI_TRUE } else { JNI_FALSE }
-    }).unwrap_or(JNI_FALSE)
+        if document.draw_polyline(id, brush, &points).is_ok() {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
+    })
+    .unwrap_or(JNI_FALSE)
 }
 
 /// Undoes the most recent stroke or layer operation.
