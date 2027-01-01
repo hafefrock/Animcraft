@@ -292,35 +292,38 @@ fun EditorScreen(onBack: () -> Unit) {
                             if (documentHandle > 0L && (selectedTool == EditorTool.BRUSH || selectedTool == EditorTool.ERASER)) {
                                 Box(
                                     modifier = Modifier.fillMaxSize().pointerInput(documentHandle, activeLayerId, selectedTool, selectedColor, brushDiameter) {
-                                        var previousX = 0f
-                                        var previousY = 0f
-                                        var hasPrevious = false
+                                        val gesturePoints = mutableListOf<Float>()
+                                        fun appendCanvasPoint(x: Float, y: Float) {
+                                            gesturePoints.add((x / size.width * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f))
+                                            gesturePoints.add((y / size.height * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f))
+                                        }
+                                        fun commitGesture() {
+                                            if (gesturePoints.isEmpty()) return
+                                            val committed = bridge.nativeRasterDrawPolyline(
+                                                documentHandle, activeLayerId, brushDiameter,
+                                                selectedColor.red, selectedColor.green, selectedColor.blue,
+                                                255, gesturePoints.toFloatArray(),
+                                                selectedTool == EditorTool.ERASER
+                                            )
+                                            if (committed) {
+                                                host.requestRasterRender(documentHandle)
+                                                message = "Goresan tersimpan · Undo satu goresan"
+                                            } else {
+                                                message = "Goresan gagal disimpan"
+                                            }
+                                            gesturePoints.clear()
+                                        }
                                         detectDragGestures(
                                             onDragStart = { offset ->
-                                                previousX = offset.x
-                                                previousY = offset.y
-                                                hasPrevious = true
-                                                val x = (offset.x / size.width * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f)
-                                                val y = (offset.y / size.height * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f)
-                                                bridge.nativeRasterDrawStroke(documentHandle, activeLayerId, brushDiameter, selectedColor.red, selectedColor.green, selectedColor.blue, 255, x, y, x, y, selectedTool == EditorTool.ERASER)
-                                                host.requestRasterRender(documentHandle)
+                                                gesturePoints.clear()
+                                                appendCanvasPoint(offset.x, offset.y)
                                             },
                                             onDrag = { change, _ ->
-                                                val x = (change.position.x / size.width * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f)
-                                                val y = (change.position.y / size.height * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f)
-                                                val fromX = (previousX / size.width * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f)
-                                                val fromY = (previousY / size.height * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f)
-                                                if (hasPrevious) {
-                                                    bridge.nativeRasterDrawStroke(documentHandle, activeLayerId, brushDiameter, 35, 105, 235, 255, fromX, fromY, x, y, selectedTool == EditorTool.ERASER)
-                                                    host.requestRasterRender(documentHandle)
-                                                }
-                                                previousX = change.position.x
-                                                previousY = change.position.y
-                                                hasPrevious = true
+                                                appendCanvasPoint(change.position.x, change.position.y)
                                                 change.consume()
                                             },
-                                            onDragEnd = { hasPrevious = false },
-                                            onDragCancel = { hasPrevious = false }
+                                            onDragEnd = { commitGesture() },
+                                            onDragCancel = { gesturePoints.clear() }
                                         )
                                     }
                                 )
