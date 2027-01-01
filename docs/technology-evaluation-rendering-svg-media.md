@@ -1,71 +1,126 @@
-# Evaluasi Teknologi Rendering, SVG, dan Media
+# Evaluasi dan Arsitektur Rendering, SVG, dan Media Animcraft
 
-Status: evaluasi awal berbasis dokumentasi upstream. Belum ada dependency baru yang ditambahkan dan belum ada keputusan final untuk mengganti backend GLES yang sudah ada.
+Status: keputusan arsitektur target ditetapkan; implementasi/migrasi backend masih melalui prototype dan gerbang kompatibilitas. Renderer aktif Android tetap GLES2 sampai backend pengganti terbukti.
+
+## Keputusan arsitektur
+
+Animcraft menggunakan pemisahan tanggung jawab berikut:
+
+- **Skia** menjadi target utama graphics engine 2D native untuk raster, vector/path, teks, compositing, brush rendering, dan hasil render scene.
+- **FFmpeg** menjadi media pipeline untuk decoding/encoding video, audio, muxing, dan ekspor. FFmpeg bukan pengganti Skia untuk interaksi brush atau rendering editor.
+- **HTML5 Canvas 2D API** menjadi API kompatibilitas/abstraksi drawing untuk plugin JavaScript. Ini bukan renderer kedua yang selalu aktif dan bukan browser/WebView wajib.
+- **Rust** tetap menjadi core otoritatif untuk document, layer, history, scene, timeline, command validation, dan koordinasi pipeline.
+- **JavaScript** menjadi control/extension plane untuk plugin, custom tools, effects, automation, dan Canvas-compatible drawing API.
+- **Kotlin + Jetpack Compose** tetap menjadi UI dan integrasi lifecycle Android.
+- **GLES2** tetap menjadi backend aktif/compatibility path selama prototype Skia dan migrasi belum melewati semua gerbang.
+
+HTML Canvas API compatibility harus diterjemahkan menjadi command/path/image operations tervalidasi yang masuk ke Rust document/scene model. Adapter boleh memakai JavaScript untuk API surface, tetapi tidak boleh membuat bitmap readback/copy besar untuk setiap operasi jika dapat mengirim command/path secara langsung. Hasil drawing plugin harus ikut sistem undo/redo, layer, invalidation, dan ownership dokumen yang sama.
 
 ## Tujuan
 
-Memilih komponen matang untuk mengurangi implementasi dari nol, tanpa mengorbankan Android ARM64/ARM32, arsitektur Rust, ukuran aplikasi, lisensi, dan kemampuan animasi SVG yang dapat diedit.
+Memilih komponen matang untuk mengurangi implementasi dari nol, tanpa mengorbankan Android ARM64/ARM32, arsitektur Rust, ukuran aplikasi, lisensi, performa, serta kemampuan animasi SVG yang dapat diedit.
 
-## Temuan utama
-
-### Skia
+## Skia
 
 - `skia-safe` menyediakan binding Rust untuk Skia.
 - Fitur Cargo `svg` menyediakan rendering dokumen SVG melalui `svg::Dom`.
 - Fitur `skottie` menyediakan pemutaran animasi Lottie JSON; ini bukan mesin untuk menjalankan SMIL atau CSS Animation dari SVG.
 - Fitur `gl` dan `vulkan` tersedia sebagai opsi backend GPU.
-- Dokumentasi `rust-skia` mencantumkan binary Android siap pakai untuk ARM64 dan x86_64, bukan ARM32. Dokumentasi build Skia upstream sendiri menjelaskan target Android `arm` dan `arm64`; karena itu ARM32 mungkin memerlukan build dari sumber dan harus dibuktikan dalam CI.
-- Skia adalah kandidat kuat renderer 2D utama, tetapi belum boleh menggantikan renderer GLES saat ini sebelum prototype, ukuran binary, performa, lifecycle surface/context, dan kedua ABI lolos.
+- Dokumentasi `rust-skia` mencantumkan binary Android siap pakai untuk ARM64 dan x86_64, bukan ARM32. Dokumentasi build Skia upstream menjelaskan target Android `arm` dan `arm64`; ARM32 mungkin memerlukan build dari sumber dan wajib dibuktikan.
+- Skia adalah target graphics engine 2D utama, tetapi belum boleh menggantikan GLES2 sebelum prototype, ukuran binary, performa, lifecycle surface/context, dan kedua ABI lolos.
+- Integrasi Skia harus dibungkus di belakang renderer interface Animcraft agar backend dapat diuji dan diganti tanpa mengubah document model.
 
-### SVG statis: usvg/resvg
+## HTML5 Canvas API compatibility
 
-- `usvg` mem-parsing SVG menjadi tree terstruktur yang dinormalisasi: atribut dan referensi diselesaikan, bentuk menjadi path, dan dukungan mencakup banyak fitur seperti gradient, clip, mask, filter, teks, serta gambar tertanam.
-- `resvg` merender subset SVG statis dan berlisensi Apache-2.0 atau MIT.
-- Keduanya secara eksplisit tidak menyediakan playback animasi SVG; jangan memperlakukan resvg/usvg sebagai mesin animasi.
-- Keduanya layak dievaluasi sebagai parser/normalizer atau fallback untuk impor SVG statis. Untuk menjaga elemen dapat diedit dan dianimasikan, Animcraft harus tetap menyimpan representasi dokumen sumber/scene dengan identitas elemen, bukan hanya hasil raster.
+- Canvas 2D adalah API drawing, bukan graphics engine mandiri. Animcraft menyediakan subset API yang terdokumentasi melalui JavaScript host.
+- Prioritas API: state stack (`save`/`restore`), transform, path construction, fill/stroke, line styles, gradients, clipping, image drawing, text subset, dan compositing subset.
+- Implementasi tidak wajib memakai browser DOM, HTML element, WebView, atau browser runtime.
+- Canvas commands diterjemahkan menjadi operasi/path yang tervalidasi di Rust dan dirender oleh Skia.
+- API harus mendokumentasikan perbedaan/unsupported features dibanding browser Canvas; jangan mengklaim full web compatibility.
+- Plugin tidak boleh mendapat akses langsung ke GPU handle, native pointer, filesystem, network, atau raw renderer resource.
+- Operasi Canvas dari plugin harus dijadwalkan di luar render thread dan dibatasi resource/time.
 
-### Animasi SVG
+## FFmpeg media pipeline
 
-SVG dapat berisi animasi deklaratif SMIL (misalnya `animate`, `set`, `animateMotion`, `animateTransform`), CSS Animations/Transitions, serta manipulasi DOM/script. Skia SVG DOM dan resvg/usvg tidak otomatis menjalankan model-model tersebut.
-
-Arah arsitektur yang disarankan:
-1. Simpan sumber SVG asli dan identitas/hierarki elemen yang relevan.
-2. Ubah SVG menjadi scene/element model Animcraft yang dapat diedit.
-3. Gunakan timeline dan sistem keyframe Animcraft sebagai model playback kanonis.
-4. Bangun importer untuk subset SMIL dan CSS yang didokumentasikan; konversikan animasi yang didukung menjadi track/keyframe Animcraft.
-5. Unsupported features harus dilaporkan saat import, bukan diam-diam dibuang.
-6. Path morph memerlukan pemeriksaan kompatibilitas struktur segmen path; tidak semua pasangan path dapat diinterpolasi secara langsung.
-7. Jangan mengeksekusi JavaScript dari SVG impor. Referensi eksternal harus dibatasi/dikelola secara aman.
-
-SVG animation menjadi fitur produksi Animcraft, bukan sekadar rasterisasi SVG. Kompatibilitas penuh dengan seluruh standar SVG/SMIL/CSS tidak dijanjikan sebelum pengujian dan implementasi terukur.
-
-### FFmpeg
-
+- FFmpeg digunakan untuk decoding/encoding media, audio/video muxing, codec/filter pipeline, thumbnail/proxy generation bila dibutuhkan, dan ekspor final.
+- FFmpeg tidak menjadi renderer interaktif brush/vector utama. Frame yang diekspor berasal dari hasil evaluasi scene/timeline dan renderer Animcraft, lalu diserahkan ke encoder FFmpeg.
+- Untuk audio/video import, FFmpeg menghasilkan frame/audio sample yang kemudian dipresentasikan melalui media pipeline; ownership dan timestamp diselaraskan dengan timeline Animcraft.
 - FFmpeg umumnya berada di bawah LGPL 2.1+, tetapi komponen opsional tertentu berlisensi GPL dan mengubah kewajiban distribusi jika diaktifkan.
 - Jika dipakai, konfigurasi build harus eksplisit, audit codec/filter yang diaktifkan, serta dokumentasikan lisensi dan atribusi. Jangan mengaktifkan opsi GPL secara tidak sengaja.
-- Evaluasi integrasi FFmpeg dilakukan menjelang fitur impor/ekspor media, bukan sebagai dependency renderer 2D tahap awal.
+- Pilih integrasi native yang dapat dibangun dan diuji untuk Android ARM64/ARM32; evaluasi ukuran APK, decoder/encoder availability, hardware acceleration, dan fallback perangkat.
 
-## Keputusan sementara
+## SVG dan vector animation
 
-| Area | Kandidat | Keputusan |
+- `usvg` mem-parsing SVG menjadi tree terstruktur yang dinormalisasi; dukungan mencakup banyak fitur seperti gradient, clip, mask, filter, teks, dan gambar tertanam.
+- `resvg` merender subset SVG statis dan berlisensi Apache-2.0 atau MIT.
+- Keduanya tidak menyediakan playback animasi SVG; jangan memperlakukannya sebagai mesin animasi.
+- SVG dapat berisi SMIL, CSS Animations/Transitions, serta manipulasi DOM/script. Skia SVG DOM dan resvg/usvg tidak otomatis menjalankan semua model tersebut.
+- Simpan sumber SVG asli dan identitas/hierarki elemen yang relevan.
+- Ubah SVG menjadi scene/element model Animcraft yang dapat diedit.
+- Timeline/keyframe Animcraft menjadi model playback kanonis.
+- Importer SMIL/CSS dilakukan bertahap; fitur tidak didukung harus dilaporkan, bukan diam-diam dibuang.
+- Jangan mengeksekusi JavaScript dari SVG impor. Referensi eksternal harus dibatasi dan dikelola aman.
+
+## Pipeline target
+
+```text
+Kotlin / Jetpack Compose
+        |
+        v
+Rust Animcraft Core
+  Project / Document / Layers / History / Timeline
+  Extension API + Canvas 2D compatibility adapter
+        |
+        +----> JavaScript Runtime (plugins/tools/effects)
+        |
+        v
+Animcraft Renderer Interface
+        |
+        +----> Skia 2D backend (target utama)
+        |
+        +----> GLES2 backend (existing fallback during migration)
+        |
+        v
+Rendered frames / surfaces
+        |
+        +----> FFmpeg media pipeline (decode, encode, audio/video export)
+```
+
+## Matriks keputusan
+
+| Area | Teknologi target | Peran |
 |---|---|---|
-| 2D rendering | Skia via `skia-safe` | Kandidat utama; wajib prototype ARM64 + ARM32 dan benchmark |
-| SVG static parsing | usvg/resvg atau Skia SVG DOM | Bandingkan akurasi, struktur editable, ukuran, dan performa |
-| SVG animation | Timeline/keyframe Animcraft | Dibangun sebagai sistem Animcraft; importer SMIL/CSS bertahap |
-| Lottie | Skottie | Kandidat playback/import Lottie terpisah dari SVG |
-| GPU | Vulkan/OpenGL ES melalui backend yang teruji | Pilih per kemampuan perangkat; jangan memaksakan Vulkan |
-| Video/audio | FFmpeg | Evaluasi saat tahap media/export dengan konfigurasi LGPL yang diaudit |
+| Native 2D graphics | Skia via `skia-safe` | Backend utama untuk gambar dan scene |
+| Existing Android GPU | GLES2 | Backend aktif sampai migrasi lolos |
+| JavaScript drawing API | HTML5 Canvas 2D-compatible API | API plugin, bukan browser renderer |
+| Document/scene/timeline | Rust | Model dan operasi otoritatif |
+| Scripting/extensions | JavaScript runtime (belum dipilih) | Tool, effects, automation |
+| SVG parsing | usvg/resvg atau Skia SVG DOM | Dievaluasi berdasarkan editability dan fidelity |
+| SVG animation | Timeline/keyframe Animcraft | Model playback kanonis |
+| Video/audio | FFmpeg | Decode, encode, mux, export |
+| Lottie | Skottie | Kandidat terpisah untuk Lottie |
 
-## Gerbang sebelum migrasi renderer
+## Tahapan implementasi
 
-Tidak boleh mengganti atau menghapus jalur GLES yang ada sebelum semua hal berikut dibuktikan:
+1. Buat renderer abstraction/contract yang memisahkan scene commands dari backend aktif.
+2. Prototype Skia minimal pada Android ARM64 dan ARM32 tanpa menghapus GLES2.
+3. Ukur render correctness, latency, memory, binary/APK size, surface lifecycle, dan context recreation.
+4. Buat Canvas-compatible API contract serta adapter JavaScript-to-Rust commands; uji hasilnya melalui renderer aktif sebelum mengikatnya ke Skia.
+5. Prototype FFmpeg media pipeline terpisah: decode sample media dan encode frame hasil renderer menjadi video; audit lisensi dan ABI.
+6. Setelah semua gerbang lulus, migrasikan renderer default ke Skia dan pertahankan fallback sesuai kebutuhan perangkat.
+7. Integrasikan playback timeline dengan frame renderer dan FFmpeg export.
+
+## Gerbang sebelum migrasi renderer/media
+
 - Build native Android ARM64 dan ARM32.
 - APK packaging untuk kedua ABI.
 - Uji render di perangkat Android nyata.
 - Uji surface resize, pause/resume, context loss/recreation, dan thread ownership.
 - Perbandingan visual dan performa terhadap renderer saat ini.
-- Pengukuran ukuran native library/APK.
-- Audit dependency dan lisensi transitive.
+- Pengukuran ukuran native library/APK dan penggunaan memori.
+- Audit dependency serta lisensi transitive.
+- Validasi Canvas API subset, command ordering, clipping, transform, compositing, dan undo/redo.
+- Validasi FFmpeg codec/filter yang benar-benar disertakan dan jalur fallback perangkat.
 
 ## Referensi upstream
 
@@ -76,3 +131,4 @@ Tidak boleh mengganti atau menghapus jalur GLES yang ada sebelum semua hal berik
 - usvg: https://docs.rs/usvg/latest/usvg/
 - SVG animation specification: https://www.w3.org/TR/SVG/animate/
 - FFmpeg licensing: https://www.ffmpeg.org/legal.html
+- HTML Canvas 2D API: https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D
