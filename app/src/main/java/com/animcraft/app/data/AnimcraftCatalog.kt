@@ -52,62 +52,62 @@ object AnimcraftCatalog {
         RoadmapStage(
             number = 3,
             name = "Timeline dan frame-by-frame",
-            criteria = "Timeline, frame, exposure sheet, onion skin"
+            criteria = "Timeline, frame, exposure sheet, onion skin (model inti Rust & pratinjau Kotlin tersedia; JNI per-frame belum terhubung)"
         ),
         RoadmapStage(
             number = 4,
             name = "Keyframe dan tween",
-            criteria = "Keyframe, interpolasi, easing, playback; model track dapat menggerakkan properti elemen SVG"
+            criteria = "Keyframe, interpolasi, easing, playback; model inti Rust & track skalar Kotlin tersedia (belum terhubung ke UI/JNI)"
         ),
         RoadmapStage(
             number = 5,
             name = "Renderer vektor dan SVG animation",
-            criteria = "Path, stroke, fill, transformasi, impor SVG yang editable, identitas/hierarki elemen, playback SVG melalui timeline Animcraft, importer subset SMIL/CSS, serta laporan fitur yang tidak didukung"
+            criteria = "Path, stroke, fill, transformasi, impor SVG editable, dan laporan kompatibilitas (model inti Rust tersedia; importer/renderer belum terhubung)"
         ),
         RoadmapStage(
             number = 6,
             name = "Bone rigging dan IK",
-            criteria = "Skeleton 2D, parent bone, inverse kinematics"
+            criteria = "Skeleton 2D, parent bone, inverse kinematics (model inti Rust tersedia; belum terhubung ke UI/JNI)"
         ),
         RoadmapStage(
             number = 7,
             name = "Deformasi mesh",
-            criteria = "Mesh karakter, weight, deformasi"
+            criteria = "Mesh karakter, weight, deformasi LBS (model inti Rust tersedia; belum terhubung ke UI/JNI)"
         ),
         RoadmapStage(
             number = 8,
             name = "Renderer 3D",
-            criteria = "Import glTF/GLB, mesh, material, depth"
+            criteria = "Header GLB, mesh, material, depth (model inti Rust tersedia; renderer GPU 3D belum terhubung)"
         ),
         RoadmapStage(
             number = 9,
             name = "Kamera dan lingkungan 3D",
-            criteria = "Kamera, transformasi scene, pencahayaan pendukung"
+            criteria = "Kamera, transformasi scene, pencahayaan pendukung (model inti Rust tersedia; belum terhubung ke UI/JNI)"
         ),
         RoadmapStage(
             number = 10,
             name = "Kompositor hybrid",
-            criteria = "Penggabungan layer 2D dan scene 3D"
+            criteria = "Penggabungan layer 2D dan scene 3D (model inti Rust tersedia; belum terhubung ke pipeline GPU)"
         ),
         RoadmapStage(
             number = 11,
             name = "Efek visual",
-            criteria = "Efek 2D dan compositing nodes"
+            criteria = "Efek 2D dan compositing nodes DAG (model inti Rust tersedia; belum terhubung ke UI/JNI)"
         ),
         RoadmapStage(
             number = 12,
             name = "Audio dan lip-sync",
-            criteria = "Audio timeline, waveform, sinkronisasi mulut"
+            criteria = "Audio timeline, waveform, viseme/lip-sync (model inti Rust tersedia; decode audio Android belum terhubung)"
         ),
         RoadmapStage(
             number = 13,
             name = "Ekspor video",
-            criteria = "Render frame melalui renderer Animcraft, FFmpeg media pipeline, audio/video encoding dan muxing, ekspor video"
+            criteria = "State machine sesi ekspor tersedia di animcraft-media; integrasi FFmpeg & muxing belum dimulai"
         ),
         RoadmapStage(
             number = 14,
             name = "JavaScript runtime dan extension API",
-            criteria = "Engine terpilih setelah prototype Android ARM64/ARM32; plugin sandbox/capabilities; API terversi untuk project, scene, timeline, SVG, tools, effects, events, dan declarative UI contributions"
+            criteria = "Kontrak manifest/capability tersedia di animcraft-core; engine QuickJS-NG/Boa belum dipilih atau dipasang"
         ),
         RoadmapStage(
             number = 15,
@@ -146,9 +146,10 @@ object AnimcraftCatalog {
 
     val bridgeLimitations: List<String> = listOf(
         "Binding native mencakup 21 simbol: 1 inti (Tahap 0), 7 GLES2 (Tahap 1), dan 13 raster/layer (Tahap 2).",
-        "GLES2 adalah renderer aktif saat ini; Skia, FFmpeg, runtime JavaScript, penyimpanan persisten, dan timeline belum terintegrasi.",
-        "Pemulihan EGL context loss alami dan checklist perangkat Tahap 2 masih memerlukan pengujian pada perangkat fisik.",
-        "Build host dan unit test JVM tidak membuktikan library .so berjalan dengan benar di perangkat Android."
+        "GLES2 adalah renderer aktif saat ini; Skia, FFmpeg, runtime JavaScript, dan penyimpanan persisten belum terintegrasi.",
+        "Timeline Pratinjau di Editor berjalan lokal di Kotlin (timing 12/24/30 fps, exposure cel, onion skin); sinkronisasi piksel per-frame ke Rust JNI belum aktif.",
+        "Modul inti pure-std Rust untuk Tahap 3–14 sudah ditulis, namun belum dihubungkan ke JNI/UI maupun dinyatakan selesai sebelum lulus CI dan uji perangkat.",
+        "Pemulihan EGL context loss alami dan checklist perangkat Tahap 2 masih memerlukan pengujian pada perangkat fisik."
     )
 
     val hostCheckCommands: List<String> = listOf(

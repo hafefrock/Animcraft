@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.material3.AlertDialog
@@ -71,13 +72,16 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.animcraft.app.NativeBridge
+import com.animcraft.app.core.TimelineController
 import com.animcraft.app.render.AndroidGlesSurfaceHost
 import com.animcraft.app.ui.components.EditorBottomDock
 import com.animcraft.app.ui.components.EditorColorPaletteRow
 import com.animcraft.app.ui.components.EditorLayerPanelContent
+import com.animcraft.app.ui.components.EditorTimelineSheetContent
 import com.animcraft.app.ui.components.EditorToolIcon
 import com.animcraft.app.ui.components.EditorTopBar
 import com.animcraft.app.ui.components.studioCheckerboard
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,7 +105,22 @@ fun EditorScreen(onBack: () -> Unit) {
     var isColorTrayOpen by remember { mutableStateOf(false) }
     var isLayerSheetOpen by remember { mutableStateOf(false) }
     var isSideLayerPanelOpen by remember { mutableStateOf(true) }
+    var isTimelineOpen by remember { mutableStateOf(false) }
+    var timelineState by remember { mutableStateOf(TimelineController.defaultState()) }
     val latestDocumentHandle by rememberUpdatedState(documentHandle)
+
+    LaunchedEffect(
+        isTimelineOpen,
+        timelineState.isPlaying,
+        timelineState.fpsPreset,
+        timelineState.loopMode,
+        timelineState.totalFrames
+    ) {
+        while (isTimelineOpen && timelineState.isPlaying) {
+            delay(timelineState.fpsPreset.frameDurationMs)
+            timelineState = TimelineController.stepNext(timelineState)
+        }
+    }
 
     DisposableEffect(lifecycleOwner, host) {
         val observer = LifecycleEventObserver { _, event ->
@@ -538,6 +557,34 @@ fun EditorScreen(onBack: () -> Unit) {
                                     )
                                 }
                             }
+                            Surface(
+                                onClick = { isTimelineOpen = true },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isTimelineOpen) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    Color.Transparent
+                                },
+                                modifier = Modifier.testTag("editor_timeline_rail_button")
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Movie,
+                                        contentDescription = "Buka timeline pratinjau",
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = "${timelineState.currentFrame + 1}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -615,7 +662,10 @@ fun EditorScreen(onBack: () -> Unit) {
                                 onDeleteClick = onDeleteLayer,
                                 onMoveUp = onMoveUp,
                                 onMoveDown = onMoveDown,
-                                onOpacityChange = onOpacityChange
+                                onOpacityChange = onOpacityChange,
+                                currentFrameNumber = timelineState.currentFrame + 1,
+                                totalFrames = timelineState.totalFrames,
+                                onOpenTimeline = { isTimelineOpen = true }
                             )
                         }
                     }
@@ -671,9 +721,35 @@ fun EditorScreen(onBack: () -> Unit) {
                     onDeleteClick = onDeleteLayer,
                     onMoveUp = onMoveUp,
                     onMoveDown = onMoveDown,
-                    onOpacityChange = onOpacityChange
+                    onOpacityChange = onOpacityChange,
+                    currentFrameNumber = timelineState.currentFrame + 1,
+                    totalFrames = timelineState.totalFrames,
+                    onOpenTimeline = {
+                        isLayerSheetOpen = false
+                        isTimelineOpen = true
+                    }
                 )
                 Spacer(modifier = Modifier.height(12.dp))
+            }
+        }
+
+        if (isTimelineOpen) {
+            val timelineSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ModalBottomSheet(
+                onDismissRequest = {
+                    isTimelineOpen = false
+                    if (timelineState.isPlaying) {
+                        timelineState = timelineState.copy(isPlaying = false)
+                    }
+                },
+                sheetState = timelineSheetState,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer
+            ) {
+                EditorTimelineSheetContent(
+                    state = timelineState,
+                    onStateChange = { timelineState = it },
+                    onStatusMessage = { message = it }
+                )
             }
         }
 
