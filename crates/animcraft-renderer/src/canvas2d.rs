@@ -119,9 +119,7 @@ impl Canvas2DBatch {
                 Canvas2DCommand::MoveTo { x, y } | Canvas2DCommand::LineTo { x, y } => {
                     finite(&[x, y])?
                 }
-                Canvas2DCommand::QuadraticCurveTo { cpx, cpy, x, y } => {
-                    finite(&[cpx, cpy, x, y])?
-                }
+                Canvas2DCommand::QuadraticCurveTo { cpx, cpy, x, y } => finite(&[cpx, cpy, x, y])?,
                 Canvas2DCommand::BezierCurveTo {
                     cp1x,
                     cp1y,
