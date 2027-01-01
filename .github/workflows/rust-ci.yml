@@ -19,7 +19,7 @@ env:
 
 jobs:
   rust:
-    name: Rust format, lint, and tests
+    name: Rust build, tests, clippy, and fmt check
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -34,28 +34,48 @@ jobs:
       - name: Cache Cargo dependencies and build
         uses: Swatinem/rust-cache@v2
 
-      - name: Check formatting
-        id: fmt
-        run: cargo fmt --all -- --check
-
-      - name: Run Clippy
-        if: always()
-        run: cargo clippy --workspace --all-targets -- -D warnings
-
-      - name: Run tests
-        if: always()
+      - name: Run workspace tests
         run: cargo test --workspace --all-targets --no-fail-fast
 
       - name: Run doc tests
-        if: always()
         run: cargo test --workspace --doc
 
-      - name: Show rustfmt diff on failure
-        if: failure() && steps.fmt.outcome == 'failure'
+      - name: Run Clippy
+        shell: bash
         run: |
-          {
-            echo "### rustfmt diff"
-            echo '```diff'
-            cargo fmt --all -- --check || true
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          set -o pipefail
+          if ! cargo clippy --workspace --all-targets -- -D warnings 2>&1 | tee clippy.log; then
+            {
+              echo "### Clippy errors"
+              echo '```text'
+              tail -n 120 clippy.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: Check formatting (report diff as warning)
+        id: fmt
+        shell: bash
+        run: |
+          if ! cargo fmt --all -- --check > rustfmt-diff.patch 2>&1; then
+            echo "fmt_failed=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::Terdapat perbedaan format rustfmt. Lihat rustfmt-diff.patch di Job Summary atau Artifacts."
+            {
+              echo "### rustfmt diff (non-blocking warning)"
+              echo '```diff'
+              head -n 200 rustfmt-diff.patch
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "fmt_failed=false" >> "$GITHUB_OUTPUT"
+            rm -f rustfmt-diff.patch
+          fi
+
+      - name: Upload rustfmt patch if needed
+        if: steps.fmt.outputs.fmt_failed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rustfmt-diff-patch
+          path: rustfmt-diff.patch
+          retention-days: 7

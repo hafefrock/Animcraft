@@ -1,6 +1,6 @@
 # Core Rust Tahap 4–7 (Menunggu Verifikasi GitHub Actions)
 
-Dokumen ini mencatat modul murni `std` Rust yang sudah ditulis di `crates/animcraft-core/src/` agar siap diverifikasi oleh GitHub Actions (`rust-ci.yml` dan `full-verify.yml`).
+Dokumen ini mencatat modul murni `std` Rust yang sudah ditulis di `crates/animcraft-core/src/` agar siap diverifikasi oleh GitHub Actions (`rust-ci.yml`).
 
 > **Penting:** Sesuai `ROADMAP.md`, modul-modul ini **belum** berstatus "selesai" sampai lulus CI Rust, dihubungkan ke renderer/JNI/UI, dan diuji pada perangkat Android yang relevan. Lingkungan Google AI Studio tidak memiliki toolchain `cargo` maupun Android NDK.
 
