@@ -195,6 +195,19 @@ class NativeBridge(
         eraser: Boolean
     ): Boolean
 
+    /** Commits one complete pointer gesture as a single undoable stroke. */
+    external fun nativeRasterDrawPolyline(
+        handle: Long,
+        layerId: Long,
+        diameter: Int,
+        red: Int,
+        green: Int,
+        blue: Int,
+        alpha: Int,
+        coordinates: FloatArray,
+        eraser: Boolean
+    ): Boolean
+
     external fun nativeRasterUndo(handle: Long): Boolean
 
     external fun nativeRasterRedo(handle: Long): Boolean
@@ -313,6 +326,7 @@ class NativeBridge(
             "Java_com_animcraft_app_NativeBridge_nativeRasterSetLayerVisibility",
             "Java_com_animcraft_app_NativeBridge_nativeRasterSetLayerOpacity",
             "Java_com_animcraft_app_NativeBridge_nativeRasterDrawStroke",
+            "Java_com_animcraft_app_NativeBridge_nativeRasterDrawPolyline",
             "Java_com_animcraft_app_NativeBridge_nativeRasterUndo",
             "Java_com_animcraft_app_NativeBridge_nativeRasterRedo",
             "Java_com_animcraft_app_NativeBridge_nativeRasterRender"
