@@ -95,6 +95,7 @@ fun EditorScreen(onBack: () -> Unit) {
     var activeLayerId by remember { mutableStateOf(0L) }
     val editorLayers = remember { mutableStateListOf<EditorLayerState>() }
     var selectedTool by remember { mutableStateOf(EditorTool.BRUSH) }
+    var brushDiameter by remember { mutableStateOf(12) }
     var message by remember { mutableStateOf("Menyiapkan kanvas…") }
     var zoom by remember { mutableFloatStateOf(1f) }
     var panX by remember { mutableFloatStateOf(0f) }
@@ -288,7 +289,7 @@ fun EditorScreen(onBack: () -> Unit) {
                                                 hasPrevious = true
                                                 val x = (offset.x / size.width * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f)
                                                 val y = (offset.y / size.height * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f)
-                                                bridge.nativeRasterDrawStroke(documentHandle, activeLayerId, 12, 35, 105, 235, 255, x, y, x, y, selectedTool == EditorTool.ERASER)
+                                                bridge.nativeRasterDrawStroke(documentHandle, activeLayerId, brushDiameter, 35, 105, 235, 255, x, y, x, y, selectedTool == EditorTool.ERASER)
                                                 host.requestRasterRender(documentHandle)
                                             },
                                             onDrag = { change, _ ->
@@ -297,7 +298,7 @@ fun EditorScreen(onBack: () -> Unit) {
                                                 val fromX = (previousX / size.width * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f)
                                                 val fromY = (previousY / size.height * DOCUMENT_SIZE).coerceIn(0f, DOCUMENT_SIZE - 1f)
                                                 if (hasPrevious) {
-                                                    bridge.nativeRasterDrawStroke(documentHandle, activeLayerId, 12, 35, 105, 235, 255, fromX, fromY, x, y, selectedTool == EditorTool.ERASER)
+                                                    bridge.nativeRasterDrawStroke(documentHandle, activeLayerId, brushDiameter, 35, 105, 235, 255, fromX, fromY, x, y, selectedTool == EditorTool.ERASER)
                                                     host.requestRasterRender(documentHandle)
                                                 }
                                                 previousX = change.position.x
@@ -338,6 +339,25 @@ fun EditorScreen(onBack: () -> Unit) {
                         onClick = { zoom = 1f; panX = 0f; panY = 0f },
                         modifier = Modifier.testTag("editor_fit_canvas")
                     ) { Text("Fit") }
+                }
+                if (selectedTool == EditorTool.BRUSH || selectedTool == EditorTool.ERASER) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (selectedTool == EditorTool.BRUSH) "Ukuran kuas" else "Ukuran penghapus",
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.width(94.dp)
+                        )
+                        Slider(
+                            value = brushDiameter.toFloat(),
+                            onValueChange = { brushDiameter = it.toInt().coerceIn(1, 128) },
+                            valueRange = 1f..128f,
+                            modifier = Modifier.weight(1f).testTag("editor_brush_size")
+                        )
+                        Text("$brushDiameter px", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(48.dp))
+                    }
                 }
             }
         }
