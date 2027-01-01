@@ -18,7 +18,10 @@ impl Rational {
         if numerator == 0 || denominator == 0 {
             return Err(MediaError::InvalidRational);
         }
-        Ok(Self { numerator, denominator })
+        Ok(Self {
+            numerator,
+            denominator,
+        })
     }
 }
 
@@ -38,7 +41,8 @@ impl VideoFrame {
         presentation_time_us: u64,
         rgba8: Vec<u8>,
     ) -> Result<Self, MediaError> {
-        if width == 0 || height == 0 || width > MAX_VIDEO_DIMENSION || height > MAX_VIDEO_DIMENSION {
+        if width == 0 || height == 0 || width > MAX_VIDEO_DIMENSION || height > MAX_VIDEO_DIMENSION
+        {
             return Err(MediaError::InvalidDimensions);
         }
         let expected = usize::try_from(width)
@@ -159,8 +163,8 @@ mod tests {
     #[test]
     fn membuat_konfigurasi_ekspor_valid() {
         let fps = Rational::new(24, 1).expect("frame rate valid");
-        let config = VideoExportConfig::new(1920, 1080, fps, 8_000_000)
-            .expect("export config valid");
+        let config =
+            VideoExportConfig::new(1920, 1080, fps, 8_000_000).expect("export config valid");
         assert_eq!(config.frame_rate, fps);
         assert_eq!(config.width, 1920);
     }
