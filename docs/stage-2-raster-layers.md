@@ -2,7 +2,7 @@
 
 ## Status
 
-Implementasi ruang lingkup Tahap 2 dan pemeriksaan otomatis telah selesai. Renderer GLES2 menerima hasil komposit dokumen raster melalui handle native. Editor menyediakan kanvas 2048×2048, brush dengan palet 8 warna dan ukuran kuas/penghapus yang dapat diatur, preview goresan, undo/redo, tambah/pilih/hapus layer, visibility, rename, reorder, opacity, zoom, Fit, serta Hand pan/pinch. Build APK dan CI Rust/native/Android lulus pada commit `71198b38a4bfcd80bddd1486c0ecd33d0a2d9634`. Status final perangkat tetap menunggu verifikasi APK commit tersebut.
+Implementasi ruang lingkup Tahap 2 dan pemeriksaan otomatis telah selesai. Renderer GLES2 (backend aktif saat Tahap 2) menerima hasil komposit dokumen raster melalui handle native. Skia adalah target graphics engine 2D berikutnya, tetapi belum terintegrasi dan tidak mengubah status/hasil Tahap 2. Editor menyediakan kanvas 2048×2048, brush dengan palet 8 warna dan ukuran kuas/penghapus yang dapat diatur, preview goresan, undo/redo, tambah/pilih/hapus layer, visibility, rename, reorder, opacity, zoom, Fit, serta Hand pan/pinch. Build APK dan CI Rust/native/Android lulus pada commit `71198b38a4bfcd80bddd1486c0ecd33d0a2d9634`. Status final perangkat tetap menunggu verifikasi APK commit tersebut.
 
 ## Model raster
 
