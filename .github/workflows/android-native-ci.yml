@@ -21,12 +21,15 @@ jobs:
   android-native:
     name: Build Android native (${{ matrix.target }})
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        target:
-          - aarch64-linux-android
-          - armv7-linux-androideabi
+        include:
+          - target: aarch64-linux-android
+            linker: aarch64-linux-android21-clang
+          - target: armv7-linux-androideabi
+            linker: armv7a-linux-androideabi21-clang
 
     steps:
       - name: Checkout
@@ -37,18 +40,32 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Cache Cargo dependencies and build
+        uses: Swatinem/rust-cache@v2
         with:
-          packages: platform-tools
+          key: ${{ matrix.target }}
 
-      - name: Install Android NDK
-        run: sdkmanager --install "ndk;27.2.12479018"
-
-      - name: Configure NDK linker path
+      - name: Set up Android NDK
         shell: bash
         run: |
-          echo "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
+          NDK_VERSION="27.2.12479018"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          if [ ! -d "$SDK_ROOT/ndk/$NDK_VERSION" ]; then
+            if command -v sdkmanager > /dev/null 2>&1; then
+              SDKMANAGER="$(command -v sdkmanager)"
+            elif [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+              SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+            else
+              SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f -executable | sort -V | tail -n 1)"
+            fi
+            test -n "$SDKMANAGER" && test -x "$SDKMANAGER"
+            yes | "$SDKMANAGER" --licenses > /dev/null || true
+            "$SDKMANAGER" --install "ndk;$NDK_VERSION"
+          fi
+          NDK_BIN="$SDK_ROOT/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          echo "$NDK_BIN" >> "$GITHUB_PATH"
+          test -x "$NDK_BIN/${{ matrix.linker }}"
 
       - name: Build native library
         run: cargo build --package animcraft-android --release --target ${{ matrix.target }}
@@ -56,7 +73,9 @@ jobs:
       - name: Verify shared library output
         shell: bash
         run: |
-          test -f "target/${{ matrix.target }}/release/libanimcraft_android.so"
+          SO_PATH="target/${{ matrix.target }}/release/libanimcraft_android.so"
+          test -s "$SO_PATH"
+          ls -lh "$SO_PATH"
 
       - name: Upload native library artifact
         uses: actions/upload-artifact@v4
@@ -69,8 +88,9 @@ jobs:
   publish-native:
     name: Publish native libraries into Android project
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: android-native
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -108,5 +128,8 @@ jobs:
             echo "Native libraries are already up to date."
           else
             git commit -m "build(android): publish native Rust libraries"
-            git push origin HEAD:main
+            git pull --rebase origin main || true
+            if ! git push origin HEAD:main; then
+              echo "::warning::Auto-commit .so ke main gagal. Aktifkan 'Read and write permissions' di Settings > Actions atau unduh file .so dari Artifacts."
+            fi
           fi

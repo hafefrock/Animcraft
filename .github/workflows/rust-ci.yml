@@ -5,9 +5,14 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: rust-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
@@ -16,6 +21,7 @@ jobs:
   rust:
     name: Rust format, lint, and tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -25,11 +31,31 @@ jobs:
         with:
           components: rustfmt, clippy
 
+      - name: Cache Cargo dependencies and build
+        uses: Swatinem/rust-cache@v2
+
       - name: Check formatting
+        id: fmt
         run: cargo fmt --all -- --check
 
       - name: Run Clippy
+        if: always()
         run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Run tests
-        run: cargo test --workspace --all-targets
+        if: always()
+        run: cargo test --workspace --all-targets --no-fail-fast
+
+      - name: Run doc tests
+        if: always()
+        run: cargo test --workspace --doc
+
+      - name: Show rustfmt diff on failure
+        if: failure() && steps.fmt.outcome == 'failure'
+        run: |
+          {
+            echo "### rustfmt diff"
+            echo '```diff'
+            cargo fmt --all -- --check || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
