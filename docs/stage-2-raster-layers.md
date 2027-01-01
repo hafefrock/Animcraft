@@ -2,7 +2,7 @@
 
 ## Status
 
-Model dokumen raster, riwayat global, kontrak JNI native, dan integrasi workspace editor telah ditambahkan. Renderer GLES2 menerima hasil komposit dokumen raster melalui handle native. Editor menyediakan kanvas 2048×2048, brush/eraser dengan ukuran yang dapat diatur, undo/redo, tambah dan pilih layer, visibility, rename, reorder, opacity, zoom, Fit, serta Hand pan/pinch. Pengujian interaksi versi terbaru pada perangkat Android masih menjadi gerbang final Tahap 2.
+Model dokumen raster, riwayat global, kontrak JNI native, dan integrasi workspace editor telah ditambahkan. Renderer GLES2 menerima hasil komposit dokumen raster melalui handle native. Editor menyediakan kanvas 2048×2048, brush dengan palet 8 warna dan ukuran kuas/penghapus yang dapat diatur, undo/redo, tambah dan pilih layer, visibility, rename, reorder, opacity, zoom, Fit, serta Hand pan/pinch. Pengujian interaksi versi terbaru pada perangkat Android masih menjadi gerbang final Tahap 2.
 
 ## Model raster
 
@@ -86,7 +86,7 @@ Workspace editor awal berada di `app/src/main/java/com/animcraft/app/ui/screens/
 
 Yang sudah dihubungkan:
 - Dokumen raster 2048×2048 dibuat melalui JNI dengan satu layer awal.
-- Brush dan eraser mengirim segmen stroke ke dokumen native; ukuran dapat diatur melalui slider 1–128 px.
+- Brush dan eraser mengirim segmen stroke ke dokumen native; ukuran dapat diatur melalui slider 1–128 px. Brush menyediakan palet warna cepat 8 pilihan.
 - Undo/redo memanggil history dokumen native.
 - Tambah layer membuat layer native baru dan menjadikannya layer aktif. Layer dapat dipilih, dihapus (selama masih ada layer lain), disembunyikan/ditampilkan, diganti nama, dipindah urutan, dan diatur opacity-nya.
 - Zoom tombol, Fit, serta Hand pan/pinch mengubah transformasi viewport; zoom pinch mempertahankan titik fokus gesture.
