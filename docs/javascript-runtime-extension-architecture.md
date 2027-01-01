@@ -68,7 +68,8 @@ Rust Animcraft Core
   │     └── JavaScript Runtime Adapter
   │            ├── QuickJS-NG + rquickjs (prototype A)
   │            └── Boa (prototype B)
-  ├── Renderer API (Skia target / GLES2 active fallback)\n  ├── Canvas 2D-compatible JavaScript drawing adapter
+  ├── Renderer API (Skia target / GLES2 active fallback)
+  ├── Canvas 2D-compatible JavaScript drawing adapter
   ├── SVG document + animation model
   └── Media pipeline (FFmpeg for audio/video decode and export)
 ```
