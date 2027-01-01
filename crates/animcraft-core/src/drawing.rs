@@ -109,6 +109,26 @@ pub fn draw_polyline(
         return draw_stroke(image, brush, points[0], points[0]);
     }
 
+    // Validate the complete gesture before touching the image. Without this
+    // preflight, a bad later segment could leave earlier segments painted
+    // without returning a StrokeCommand that can be recorded in undo history.
+    for point in points {
+        if point.iter().any(|value| !value.is_finite()) {
+            return Err(BrushError::InvalidCoordinates);
+        }
+    }
+    for pair in points.windows(2) {
+        let dx = pair[1][0] - pair[0][0];
+        let dy = pair[1][1] - pair[0][1];
+        let distance = dx.abs().max(dy.abs());
+        if !distance.is_finite() {
+            return Err(BrushError::InvalidCoordinates);
+        }
+        if distance > 1_000_000.0 {
+            return Err(BrushError::StrokeTooLong);
+        }
+    }
+
     let mut original = BTreeMap::new();
     for pair in points.windows(2) {
         let segment = draw_stroke(image, brush, pair[0], pair[1])?;
@@ -363,6 +383,30 @@ mod tests {
             draw_stroke(&mut image, black_brush(1), [2.0, 3.0], [2.0, 3.0]).expect("stroke valid");
         assert_eq!(command.changed_pixel_count(), 1);
         assert_eq!(image.pixel(2, 3), Ok(Rgba8::rgba(0, 0, 0, 255)));
+    }
+
+    #[test]
+    fn polyline_invalid_late_segment_does_not_partially_modify_image() {
+        let mut image = RasterImage::new(8, 8, Rgba8::TRANSPARENT).expect("gambar valid");
+        let before = image.clone();
+        let points = [[1.0, 1.0], [3.0, 1.0], [f32::NAN, 2.0]];
+        assert_eq!(
+            draw_polyline(&mut image, black_brush(1), &points),
+            Err(BrushError::InvalidCoordinates)
+        );
+        assert_eq!(image, before);
+    }
+
+    #[test]
+    fn polyline_too_long_late_segment_does_not_partially_modify_image() {
+        let mut image = RasterImage::new(8, 8, Rgba8::TRANSPARENT).expect("gambar valid");
+        let before = image.clone();
+        let points = [[1.0, 1.0], [3.0, 1.0], [1_000_005.0, 1.0]];
+        assert_eq!(
+            draw_polyline(&mut image, black_brush(1), &points),
+            Err(BrushError::StrokeTooLong)
+        );
+        assert_eq!(image, before);
     }
 
     #[test]
